@@ -11,7 +11,6 @@ import org.osgi.framework.ServiceRegistration;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class LogReaderServiceImpl implements ServiceFactory
 {

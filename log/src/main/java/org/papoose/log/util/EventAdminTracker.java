@@ -10,7 +10,6 @@ import org.osgi.util.tracker.ServiceTracker;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class EventAdminTracker extends ServiceTracker implements EventAdmin
 {

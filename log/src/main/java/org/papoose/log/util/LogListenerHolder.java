@@ -7,7 +7,6 @@ import org.osgi.service.log.LogListener;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public final class LogListenerHolder
 {

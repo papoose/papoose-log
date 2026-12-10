@@ -25,7 +25,6 @@ import org.papoose.log.LogServiceImpl;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 @RunWith(PaxExam.class)
 public class PapooseLogServiceImplTest extends BaseLogServiceImplTest

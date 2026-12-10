@@ -36,7 +36,6 @@ import org.papoose.log.util.SerialExecutor;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class LogServiceImpl implements LogService, BundleListener, ServiceListener, FrameworkListener
 {

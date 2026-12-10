@@ -42,7 +42,6 @@ import org.papoose.test.bundles.share.ShareListener;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 @RunWith(PaxExam.class)
 public class EquinoxLogServiceImplTest extends BaseLogServiceImplTest

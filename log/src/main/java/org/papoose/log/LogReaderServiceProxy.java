@@ -14,7 +14,6 @@ import org.osgi.service.log.LogReaderService;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 class LogReaderServiceProxy implements LogReaderService
 {

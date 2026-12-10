@@ -19,7 +19,6 @@ import org.papoose.log.util.Util;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class PapooseBootLevelService
 {

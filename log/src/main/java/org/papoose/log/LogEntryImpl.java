@@ -9,7 +9,6 @@ import org.osgi.service.log.LogEntry;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 class LogEntryImpl implements LogEntry
 {

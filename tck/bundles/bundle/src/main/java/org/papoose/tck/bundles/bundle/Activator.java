@@ -14,7 +14,6 @@ import org.papoose.test.bundles.share.Share;
 
 
 /**
- * @version $Revision: $ $Date: $
  */
 public class Activator implements BundleActivator
 {
