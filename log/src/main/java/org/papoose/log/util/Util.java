@@ -35,7 +35,7 @@ public class Util
             if (property instanceof TimeUnit) return (TimeUnit) property;
             if (property != null) return TimeUnit.valueOf(property.toString());
         }
-        catch (Exception ignore)
+        catch (IllegalArgumentException ignore)
         {
         }
 
