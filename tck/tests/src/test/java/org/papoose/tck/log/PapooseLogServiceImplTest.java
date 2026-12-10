@@ -47,7 +47,7 @@ public class PapooseLogServiceImplTest extends BaseLogServiceImplTest
     @Before
     public void before()
     {
-        executor = new ThreadPoolExecutor(1, 5, 100, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
+        executor = new ThreadPoolExecutor(1, 5, 100, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
 
         logServiceImpl = new LogServiceImpl(bundleContext, executor);
         logServiceImpl.setLimit(100);

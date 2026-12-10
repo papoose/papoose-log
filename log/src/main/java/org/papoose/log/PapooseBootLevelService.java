@@ -70,7 +70,7 @@ public class PapooseBootLevelService
                 LOGGER.finest("unit: " + unit);
             }
 
-            executor = new ThreadPoolExecutor(corePoolSize, maximumPoolSize, keepAliveTime, unit, new LinkedBlockingQueue<Runnable>());
+            executor = new ThreadPoolExecutor(corePoolSize, maximumPoolSize, keepAliveTime, unit, new LinkedBlockingQueue<>());
         }
 
         BundleContext bundleContext = papoose.getSystemBundleContext();

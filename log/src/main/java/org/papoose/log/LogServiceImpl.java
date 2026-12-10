@@ -42,8 +42,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
 {
     private final static String CLASS_NAME = LogServiceImpl.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
-    private final List<LogListenerHolder> listeners = new CopyOnWriteArrayList<LogListenerHolder>();
-    private final LinkedList<LogEntry> log = new LinkedList<LogEntry>();
+    private final List<LogListenerHolder> listeners = new CopyOnWriteArrayList<>();
+    private final LinkedList<LogEntry> log = new LinkedList<>();
     private final ExecutorService executorService;
     private final EventAdminTracker eventAdmin;
     private int limit = 1000;
@@ -415,7 +415,7 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
                 break;
         }
 
-        Map<String, Object> map = new HashMap<String, Object>();
+        Map<String, Object> map = new HashMap<>();
 
         Bundle bundle = entry.getBundle();
         if (bundle != null)

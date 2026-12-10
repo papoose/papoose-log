@@ -21,7 +21,7 @@ class LogReaderServiceProxy implements LogReaderService
     private final static String CLASS_NAME = LogReaderServiceProxy.class.getName();
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final LogServiceImpl logService;
-    private final Set<LogListener> listeners = new CopyOnWriteArraySet<LogListener>();
+    private final Set<LogListener> listeners = new CopyOnWriteArraySet<>();
 
     LogReaderServiceProxy(LogServiceImpl logService)
     {

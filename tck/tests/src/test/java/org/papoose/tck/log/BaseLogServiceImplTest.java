@@ -73,7 +73,7 @@ public abstract class BaseLogServiceImplTest
 
         final int NUM_LISTENERS = 100;
         final int NUM_MESSAGES = 1000;
-        final AtomicReference<CountDownLatch> latch = new AtomicReference<CountDownLatch>();
+        final AtomicReference<CountDownLatch> latch = new AtomicReference<>();
         final AtomicInteger count = new AtomicInteger();
         final AtomicBoolean error = new AtomicBoolean(false);
         LogListener listener;
@@ -140,7 +140,7 @@ public abstract class BaseLogServiceImplTest
     @Test
     public void testBundleUnregsiter() throws Exception
     {
-        final Map<String, Object> state = new HashMap<String, Object>();
+        final Map<String, Object> state = new HashMap<>();
         share.addListener(new ShareListener()
         {
             public void get(String key, Object value)
