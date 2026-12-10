@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
-import java.util.logging.Logger;
 
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -34,13 +33,10 @@ import org.papoose.log.util.EventAdminTracker;
 import org.papoose.log.util.LogListenerHolder;
 import org.papoose.log.util.SerialExecutor;
 
-
 /**
  */
 public class LogServiceImpl implements LogService, BundleListener, ServiceListener, FrameworkListener
 {
-    private final static String CLASS_NAME = LogServiceImpl.class.getName();
-    private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final List<LogListenerHolder> listeners = new CopyOnWriteArrayList<>();
     private final LinkedList<LogEntry> log = new LinkedList<>();
     private final ExecutorService executorService;
@@ -84,7 +80,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         eventAdmin.open();
     }
 
-
     /**
      * Stop this logging service.
      */
@@ -98,11 +93,7 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void log(int level, String message)
     {
-        LOGGER.entering(CLASS_NAME, "log", new Object[]{level, message});
-
         log(level, message, null);
-
-        LOGGER.exiting(CLASS_NAME, "log");
     }
 
     /**
@@ -110,14 +101,10 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void log(int level, String message, Throwable exception)
     {
-        LOGGER.entering(CLASS_NAME, "log", new Object[]{level, message, exception});
-
         LogEntryImpl entry = new LogEntryImpl(null, null, level, message, exception);
 
         insert(entry);
         broadcast(entry);
-
-        LOGGER.exiting(CLASS_NAME, "log");
     }
 
     /**
@@ -125,11 +112,7 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void log(ServiceReference sr, int level, String message)
     {
-        LOGGER.entering(CLASS_NAME, "log", new Object[]{sr, level, message});
-
         log(sr, level, message, null);
-
-        LOGGER.exiting(CLASS_NAME, "log");
     }
 
     /**
@@ -137,14 +120,10 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void log(ServiceReference sr, int level, String message, Throwable exception)
     {
-        LOGGER.entering(CLASS_NAME, "log", new Object[]{sr, level, message, exception});
-
         LogEntryImpl entry = new LogEntryImpl(sr.getBundle(), sr, level, message, exception);
 
         insert(entry);
         broadcast(entry);
-
-        LOGGER.exiting(CLASS_NAME, "log");
     }
 
     /**
@@ -152,12 +131,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     void addLogListener(LogListener listener)
     {
-        LOGGER.entering(CLASS_NAME, "addLogListener", listener);
-
         if (listener == null) return;
         listeners.add(new LogListenerHolder(listener, new SerialExecutor(executorService)));
-
-        LOGGER.exiting(CLASS_NAME, "addLogListener");
     }
 
     /**
@@ -165,12 +140,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     void removeLogListener(LogListener listener)
     {
-        LOGGER.entering(CLASS_NAME, "removeLogListener", listener);
-
         if (listener == null) return;
         listeners.remove(new LogListenerHolder(listener));
-
-        LOGGER.exiting(CLASS_NAME, "removeLogListener");
     }
 
     /**
@@ -178,8 +149,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     Enumeration<LogEntry> getLog()
     {
-        LOGGER.entering(CLASS_NAME, "getLog");
-
         synchronized (log)
         {
             Enumeration<LogEntry> enumeration = new Enumeration<LogEntry>()
@@ -197,8 +166,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
                 }
             };
 
-            LOGGER.exiting(CLASS_NAME, "getLog", enumeration);
-
             return enumeration;
         }
     }
@@ -208,8 +175,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void bundleChanged(BundleEvent event)
     {
-        LOGGER.entering(CLASS_NAME, "bundleChanged", event);
-
         String message = null;
         switch (event.getType())
         {
@@ -243,8 +208,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         }
 
         insert(new LogEntryImpl(event.getBundle(), null, LogService.LOG_INFO, message, null));
-
-        LOGGER.exiting(CLASS_NAME, "bundleChanged");
     }
 
     /**
@@ -252,8 +215,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void serviceChanged(ServiceEvent event)
     {
-        LOGGER.entering(CLASS_NAME, "serviceChanged", event);
-
         int type = event.getType();
         String message = null;
         switch (type)
@@ -274,8 +235,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         ServiceReference reference = event.getServiceReference();
 
         insert(new LogEntryImpl(reference.getBundle(), reference, type == ServiceEvent.MODIFIED ? LogService.LOG_DEBUG : LogService.LOG_INFO, message, null));
-
-        LOGGER.exiting(CLASS_NAME, "serviceChanged");
     }
 
     /**
@@ -283,8 +242,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     public void frameworkEvent(FrameworkEvent event)
     {
-        LOGGER.entering(CLASS_NAME, "frameworkEvent", event);
-
         int type = event.getType();
         String message = null;
         switch (type)
@@ -315,8 +272,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         }
 
         insert(new LogEntryImpl(event.getBundle(), null, type == FrameworkEvent.ERROR ? LogService.LOG_ERROR : LogService.LOG_INFO, message, event.getThrowable()));
-
-        LOGGER.exiting(CLASS_NAME, "frameworkEvent");
     }
 
     /**
@@ -327,8 +282,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     private void insert(final LogEntry entry)
     {
-        LOGGER.entering(CLASS_NAME, "insert", entry);
-
         synchronized (log)
         {
             log.addFirst(entry);
@@ -340,8 +293,6 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
             final LogListener listener = holder.getListener();
             holder.getExecutor().execute(() -> listener.logged(entry));
         }
-
-        LOGGER.exiting(CLASS_NAME, "insert");
     }
 
     /**
@@ -376,11 +327,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      */
     private void broadcast(final LogEntry entry)
     {
-        LOGGER.entering(CLASS_NAME, "broadcast", entry);
-
         if (eventAdmin.size() > 0)
         {
-            LOGGER.exiting(CLASS_NAME, "broadcast");
             return;
         }
 
@@ -441,7 +389,5 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         }
 
         eventAdmin.postEvent(new Event("org/osgi/service/log/LogEntry/" + code, map));
-
-        LOGGER.exiting(CLASS_NAME, "broadcast");
     }
 }

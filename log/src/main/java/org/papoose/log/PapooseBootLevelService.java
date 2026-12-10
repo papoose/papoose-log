@@ -35,8 +35,6 @@ public class PapooseBootLevelService
 
     public void start(Papoose papoose)
     {
-        LOGGER.entering(CLASS_NAME, "start", papoose);
-
         if (papoose == null) throw new IllegalArgumentException("Papoose instance is null");
 
         if (logService != null)
@@ -80,14 +78,10 @@ public class PapooseBootLevelService
 
         logServiceRegistration = bundleContext.registerService(LogService.class.getName(), logService, null);
         logReaderServiceRegistration = bundleContext.registerService(LogReaderService.class.getName(), new LogReaderServiceImpl(logService), null);
-
-        LOGGER.exiting(CLASS_NAME, "start");
     }
 
     public void stop()
     {
-        LOGGER.entering(CLASS_NAME, "stop");
-
         if (logService == null)
         {
             LOGGER.log(Level.WARNING, "Log service already stopped");
@@ -101,7 +95,5 @@ public class PapooseBootLevelService
 
         logService.stop();
         logService = null;
-
-        LOGGER.exiting(CLASS_NAME, "stop");
     }
 }
