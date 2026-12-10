@@ -177,13 +177,13 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
     /**
      * {@inheritDoc}
      */
-    Enumeration getLog()
+    Enumeration<LogEntry> getLog()
     {
         LOGGER.entering(CLASS_NAME, "getLog");
 
         synchronized (log)
         {
-            Enumeration enumeration = new Enumeration()
+            Enumeration<LogEntry> enumeration = new Enumeration<LogEntry>()
             {
                 private final Iterator<LogEntry> iterator = log.iterator();
 
@@ -192,7 +192,7 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
                     return iterator.hasNext();
                 }
 
-                public Object nextElement()
+                public LogEntry nextElement()
                 {
                     return iterator.next();
                 }

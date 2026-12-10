@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.logging.Logger;
 
+import org.osgi.service.log.LogEntry;
 import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 
@@ -49,11 +50,11 @@ class LogReaderServiceProxy implements LogReaderService
         LOGGER.exiting(CLASS_NAME, "removeLogListener");
     }
 
-    public Enumeration getLog()
+    public Enumeration<LogEntry> getLog()
     {
         LOGGER.entering(CLASS_NAME, "getLog");
 
-        Enumeration enumeration = logService.getLog();
+        Enumeration<LogEntry> enumeration = logService.getLog();
 
         LOGGER.exiting(CLASS_NAME, "getLog", enumeration);
 

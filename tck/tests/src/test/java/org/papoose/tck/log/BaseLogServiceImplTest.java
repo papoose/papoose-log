@@ -41,7 +41,7 @@ public abstract class BaseLogServiceImplTest
 {
     @Inject
     protected BundleContext bundleContext;
-    protected ServiceReference shareReference;
+    protected ServiceReference<Share> shareReference;
     protected Share share;
 
     /**
@@ -63,12 +63,12 @@ public abstract class BaseLogServiceImplTest
     {
         assertNotNull(bundleContext);
 
-        ServiceReference sr = bundleContext.getServiceReference(LogService.class.getName());
-        LogService logService = (LogService) bundleContext.getService(sr);
+        ServiceReference<LogService> sr = bundleContext.getServiceReference(LogService.class);
+        LogService logService = bundleContext.getService(sr);
         assertNotNull(logService);
 
-        sr = bundleContext.getServiceReference(LogReaderService.class.getName());
-        LogReaderService logReaderService = (LogReaderService) bundleContext.getService(sr);
+        ServiceReference<LogReaderService> lrsr = bundleContext.getServiceReference(LogReaderService.class);
+        LogReaderService logReaderService = bundleContext.getService(lrsr);
         assertNotNull(logReaderService);
 
         final int NUM_LISTENERS = 100;
@@ -113,7 +113,7 @@ public abstract class BaseLogServiceImplTest
         latch.set(new CountDownLatch(NUM_LISTENERS * NUM_MESSAGES));
         for (int i = 0; i < NUM_MESSAGES; i++) logService.log(LogService.LOG_INFO, "Test" + i);
 
-        Enumeration enumeration = logReaderService.getLog();
+        Enumeration<?> enumeration = logReaderService.getLog();
         for (int i = 0; i < 100; i++)
         {
             LogEntry logEntry = (LogEntry) enumeration.nextElement();
@@ -170,8 +170,8 @@ public abstract class BaseLogServiceImplTest
 
         test.start();
 
-        ServiceReference sr = bundleContext.getServiceReference(LogService.class.getName());
-        LogService logService = (LogService) bundleContext.getService(sr);
+        ServiceReference<LogService> sr = bundleContext.getServiceReference(LogService.class);
+        LogService logService = bundleContext.getService(sr);
         assertNotNull(logService);
 
         logService.log(LogService.LOG_INFO, "TEST");
@@ -194,8 +194,8 @@ public abstract class BaseLogServiceImplTest
     @Before
     public void baseBefore()
     {
-        shareReference = bundleContext.getServiceReference(Share.class.getName());
-        share = (Share) bundleContext.getService(shareReference);
+        shareReference = bundleContext.getServiceReference(Share.class);
+        share = bundleContext.getService(shareReference);
     }
 
     @After

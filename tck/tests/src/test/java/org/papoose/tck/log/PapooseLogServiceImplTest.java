@@ -32,8 +32,8 @@ public class PapooseLogServiceImplTest extends BaseLogServiceImplTest
 {
     private ExecutorService executor;
     private LogServiceImpl logServiceImpl;
-    private ServiceRegistration logServiceReference;
-    private ServiceRegistration logReaderServiceReference;
+    private ServiceRegistration<?> logServiceReference;
+    private ServiceRegistration<?> logReaderServiceReference;
 
     @Configuration
     public Option[] configure()
