@@ -339,13 +339,7 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
         for (LogListenerHolder holder : listeners)
         {
             final LogListener listener = holder.getListener();
-            holder.getExecutor().execute(new Runnable()
-            {
-                public void run()
-                {
-                    listener.logged(entry);
-                }
-            });
+            holder.getExecutor().execute(() -> listener.logged(entry));
         }
 
         LOGGER.exiting(CLASS_NAME, "insert");
