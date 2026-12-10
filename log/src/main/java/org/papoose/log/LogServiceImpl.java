@@ -357,26 +357,26 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
      * <p/>
      * The properties of a log event are:
      * <ol>
-     * <li>bundle.id Ð (Long) The source bundle's id.</li>
-     * <li> bundle.symbolicName Ð (String) The source bundle's symbolic name. Only set if not null.</li>
-     * <li> bundle Ð (Bundle) The source bundle.</li>
-     * <li> log.level Ð (Integer) The log level.</li>
-     * <li> message Ð (String) The log message.</li>
-     * <li> timestamp Ð (Long) The log entry's timestamp.</li>
-     * <li> log.entry Ð (LogEntry) The LogEntry object.</li>
+     * <li>bundle.id â€“ (Long) The source bundle's id.</li>
+     * <li> bundle.symbolicName â€“ (String) The source bundle's symbolic name. Only set if not null.</li>
+     * <li> bundle â€“ (Bundle) The source bundle.</li>
+     * <li> log.level â€“ (Integer) The log level.</li>
+     * <li> message â€“ (String) The log message.</li>
+     * <li> timestamp â€“ (Long) The log entry's timestamp.</li>
+     * <li> log.entry â€“ (LogEntry) The LogEntry object.</li>
      * </ol>
      * If the log entry has an associated Exception:
      * <ol>
-     * <li> exception.class Ð (String) The fully-qualified class name of the attached exception. Only set if the getExceptionmethod returns a non-null value.</li>
-     * <li> exception.message Ð (String) The message of the attached Exception. Only set if the Exception message is not null.</li>
-     * <li> exception Ð (Throwable) The Exception returned by the getException method.</li>
+     * <li> exception.class â€“ (String) The fully-qualified class name of the attached exception. Only set if the getExceptionmethod returns a non-null value.</li>
+     * <li> exception.message â€“ (String) The message of the attached Exception. Only set if the Exception message is not null.</li>
+     * <li> exception â€“ (Throwable) The Exception returned by the getException method.</li>
      * </ol>
      * If the getServiceReference method returns a non-null value:
      * <ol>
-     * <li> service Ð (ServiceReference) The result of the getServiceReference method.</li>
-     * <li> service.id Ð (Long) The id of the service.</li>
-     * <li> service.pid Ð (String) The service's persistent identity. Only set if the service.pid service property is not null.</li>
-     * <li> service.objectClass Ð (String[]) The object class of the service object.</li>
+     * <li> service â€“ (ServiceReference) The result of the getServiceReference method.</li>
+     * <li> service.id â€“ (Long) The id of the service.</li>
+     * <li> service.pid â€“ (String) The service's persistent identity. Only set if the service.pid service property is not null.</li>
+     * <li> service.objectClass â€“ (String[]) The object class of the service object.</li>
      * </ol>
      *
      * @param entry the log entry to be mapped to an event and delivered via the Event Admin service
