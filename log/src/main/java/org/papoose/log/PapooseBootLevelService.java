@@ -19,20 +19,54 @@ import org.papoose.log.util.Util;
 
 
 /**
+ * Starts and stops the log service and the log reader service of a Papoose
+ * framework.
+ *
+ * <p>The framework properties that this class reads have the names of the
+ * constants in this class.
  */
 public class PapooseBootLevelService
 {
     private final static String CLASS_NAME = PapooseBootLevelService.class.getName();
+    /**
+     * If this framework property has a value, the log service uses the executor
+     * service of the framework. The log service then ignores the pool size, keep alive
+     * and time unit properties. The value itself has no effect.
+     */
     public final static String LOG_SERVICE_USE_PAPOOSE_THREAD_POOL = CLASS_NAME + ".usePapooseThreadPool";
+    /**
+     * The framework property for the core size of the thread pool that calls log
+     * listeners. The default is 1.
+     */
     public final static String LOG_SERVICE_CORE_POOL_SIZE = CLASS_NAME + ".corePoolSize";
+    /**
+     * The framework property for the maximum size of the thread pool that calls log
+     * listeners. The default is 5.
+     */
     public final static String LOG_SERVICE_MAX_POOL_SIZE = CLASS_NAME + ".maximumPoolSize";
+    /**
+     * The framework property for the keep alive time of idle threads in the thread
+     * pool that calls log listeners. The default is 1.
+     */
     public final static String LOG_SERVICE_KEEP_ALIVE_TIME = CLASS_NAME + ".keepAliveTime";
+    /**
+     * The framework property for the unit of the keep alive time. The value is the
+     * name of a {@link TimeUnit} constant. The default is {@code SECONDS}.
+     */
     public final static String LOG_SERVICE_TIME_UNIT = CLASS_NAME + ".timeUnit";
     private final static Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private volatile LogServiceImpl logService;
     private volatile ServiceRegistration logServiceRegistration;
     private volatile ServiceRegistration logReaderServiceRegistration;
 
+    /**
+     * Creates the log service and the log reader service, and registers them in the
+     * system bundle context. If the services are already started, this method logs a
+     * warning and does nothing.
+     *
+     * @param papoose the framework that supplies the properties and the system bundle context
+     * @throws IllegalArgumentException if {@code papoose} is {@code null}
+     */
     public void start(Papoose papoose)
     {
         if (papoose == null) throw new IllegalArgumentException("Papoose instance is null");
@@ -80,6 +114,10 @@ public class PapooseBootLevelService
         logReaderServiceRegistration = bundleContext.registerService(LogReaderService.class.getName(), new LogReaderServiceImpl(logService), null);
     }
 
+    /**
+     * Unregisters and stops the log service and the log reader service. If the services
+     * are already stopped, this method logs a warning and does nothing.
+     */
     public void stop()
     {
         if (logService == null)

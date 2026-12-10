@@ -7,17 +7,31 @@ import org.osgi.service.log.LogListener;
 
 
 /**
+ * A log listener and the executor that calls it. Two holders are equal if their
+ * listeners are equal.
  */
 public final class LogListenerHolder
 {
     private final LogListener listener;
     private final SerialExecutor executor;
 
+    /**
+     * Creates a holder that has no executor. Use this holder only to find an equal
+     * holder.
+     *
+     * @param listener the log listener
+     */
     public LogListenerHolder(LogListener listener)
     {
         this(listener, null);
     }
 
+    /**
+     * Creates a holder.
+     *
+     * @param listener the log listener
+     * @param executor the executor that calls the listener
+     */
     public LogListenerHolder(LogListener listener, SerialExecutor executor)
     {
         assert listener != null;
@@ -27,11 +41,21 @@ public final class LogListenerHolder
         this.executor = executor;
     }
 
+    /**
+     * Returns the executor that calls the listener.
+     *
+     * @return the executor, or {@code null} if this holder has no executor
+     */
     public SerialExecutor getExecutor()
     {
         return executor;
     }
 
+    /**
+     * Returns the log listener.
+     *
+     * @return the log listener
+     */
     public LogListener getListener()
     {
         return listener;

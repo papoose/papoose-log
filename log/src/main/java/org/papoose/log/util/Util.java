@@ -7,9 +7,18 @@ import java.util.concurrent.TimeUnit;
 
 
 /**
+ * Converts framework property values to typed values.
  */
 public class Util
 {
+    /**
+     * Returns a property value as an {@code int}. This method parses a {@code String}
+     * or other object from its string form.
+     *
+     * @param property the property value, or {@code null}
+     * @param defaultValue the value to return if the property is {@code null} or is not a number
+     * @return the property value as an {@code int}, or {@code defaultValue}
+     */
     public static int parseInt(Object property, int defaultValue)
     {
         try
@@ -26,6 +35,14 @@ public class Util
         return defaultValue;
     }
 
+    /**
+     * Returns a property value as a {@link TimeUnit}. A {@code String} or other object
+     * must hold the name of a {@code TimeUnit} constant.
+     *
+     * @param property the property value, or {@code null}
+     * @param defaultValue the value to return if the property is {@code null} or is not a {@code TimeUnit} name
+     * @return the property value as a {@code TimeUnit}, or {@code defaultValue}
+     */
     public static TimeUnit parseTimeUnit(Object property, TimeUnit defaultValue)
     {
         try

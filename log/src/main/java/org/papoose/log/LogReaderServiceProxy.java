@@ -12,6 +12,9 @@ import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 
 /**
+ * The log reader service that one bundle uses. The proxy records the log
+ * listeners that the bundle adds. {@link #unregister()} removes all of these
+ * listeners.
  */
 class LogReaderServiceProxy implements LogReaderService
 {

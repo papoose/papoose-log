@@ -9,6 +9,7 @@ import org.osgi.service.log.LogEntry;
 
 
 /**
+ * A log entry. The time of the entry is the time of its creation.
  */
 class LogEntryImpl implements LogEntry
 {

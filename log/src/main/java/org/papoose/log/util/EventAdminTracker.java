@@ -10,9 +10,17 @@ import org.osgi.util.tracker.ServiceTracker;
 
 
 /**
+ * An {@link EventAdmin} that sends each event to every tracked Event Admin service.
+ * If the tracker tracks no Event Admin service, a post or a send does nothing.
  */
 public class EventAdminTracker extends ServiceTracker implements EventAdmin
 {
+    /**
+     * Creates a tracker for Event Admin services. Call {@code open()} before the
+     * tracker sends events.
+     *
+     * @param context the bundle context that tracks the Event Admin services
+     */
     public EventAdminTracker(BundleContext context)
     {
         super(context, EventAdmin.class.getName(), null);

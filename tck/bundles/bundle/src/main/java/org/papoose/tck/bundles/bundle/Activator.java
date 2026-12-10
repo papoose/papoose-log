@@ -14,6 +14,9 @@ import org.papoose.test.bundles.share.Share;
 
 
 /**
+ * The activator of a test bundle. On start, it adds a log listener to the log
+ * reader service. The listener puts each log entry with the message {@code TEST}
+ * into the {@link Share} service with the key {@code LOG}.
  */
 public class Activator implements BundleActivator
 {

@@ -34,6 +34,11 @@ import org.papoose.log.util.LogListenerHolder;
 import org.papoose.log.util.SerialExecutor;
 
 /**
+ * A log service that keeps the most recent log entries in memory and sends each
+ * new entry to the log listeners.
+ *
+ * <p>This class is also a bundle, service and framework listener. It logs each
+ * event that it receives.
  */
 public class LogServiceImpl implements LogService, BundleListener, ServiceListener, FrameworkListener
 {
@@ -46,8 +51,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
     /**
      * Create an instance of a log service that implements both the
      * <code>LogService</code> and <code>LogReaderService</code>.
-     * <p/>
-     * The default log limit is 1000.
+     *
+     * <p>The default log limit is 1000.
      *
      * @param context         the bundle context to use to search for event admins
      * @param executorService the executor service used to deliver log entries to log listeners
@@ -298,8 +303,8 @@ public class LogServiceImpl implements LogService, BundleListener, ServiceListen
     /**
      * Log events must be delivered by the Log Service implementation to the
      * Event Admin service (if present) asynchronously.
-     * <p/>
-     * The properties of a log event are:
+     *
+     * <p>The properties of a log event are:
      * <ol>
      * <li>bundle.id – (Long) The source bundle's id.</li>
      * <li> bundle.symbolicName – (String) The source bundle's symbolic name. Only set if not null.</li>
