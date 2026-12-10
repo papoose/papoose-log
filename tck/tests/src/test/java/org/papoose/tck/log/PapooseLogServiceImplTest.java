@@ -11,16 +11,11 @@ import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.runner.RunWith;
-import static org.ops4j.pax.exam.CoreOptions.equinox;
-import static org.ops4j.pax.exam.CoreOptions.felix;
-import static org.ops4j.pax.exam.CoreOptions.knopflerfish;
 import static org.ops4j.pax.exam.CoreOptions.mavenBundle;
 import static org.ops4j.pax.exam.CoreOptions.options;
-import static org.ops4j.pax.exam.CoreOptions.provision;
-import static org.ops4j.pax.exam.MavenUtils.asInProject;
+import org.ops4j.pax.exam.Configuration;
 import org.ops4j.pax.exam.Option;
-import org.ops4j.pax.exam.junit.Configuration;
-import org.ops4j.pax.exam.junit.JUnit4TestRunner;
+import org.ops4j.pax.exam.junit.PaxExam;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.log.LogService;
@@ -32,7 +27,7 @@ import org.papoose.log.LogServiceImpl;
 /**
  * @version $Revision: $ $Date: $
  */
-@RunWith(JUnit4TestRunner.class)
+@RunWith(PaxExam.class)
 public class PapooseLogServiceImplTest extends BaseLogServiceImplTest
 {
     private ExecutorService executor;
@@ -41,22 +36,11 @@ public class PapooseLogServiceImplTest extends BaseLogServiceImplTest
     private ServiceRegistration logReaderServiceReference;
 
     @Configuration
-    public static Option[] configure()
+    public Option[] configure()
     {
         return options(
-                equinox(),
-                felix(),
-                knopflerfish(),
-                // papoose(),
-                // vmOption("-Xrunjdwp:transport=dt_socket,server=y,suspend=y,address=5005"),
-                // this is necessary to let junit runner not timeout the remote process before attaching debugger
-                // setting timeout to 0 means wait as long as the remote service comes available.
-                // starting with version 0.5.0 of PAX Exam this is no longer required as by default the framework tests
-                // will not be triggered till the framework is not started
-                // waitForFrameworkStartup()
-                provision(
-                        mavenBundle().groupId("org.papoose.cmpn").artifactId("papoose-log").version(asInProject())
-                )
+                baseOptions(),
+                mavenBundle().groupId("org.papoose.cmpn").artifactId("papoose-log").versionAsInProject()
         );
     }
 

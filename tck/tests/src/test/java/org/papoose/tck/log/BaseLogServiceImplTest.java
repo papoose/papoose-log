@@ -17,14 +17,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import org.junit.Before;
 import org.junit.Test;
+import static org.ops4j.pax.exam.CoreOptions.composite;
+import static org.ops4j.pax.exam.CoreOptions.junitBundles;
 import static org.ops4j.pax.exam.CoreOptions.mavenBundle;
-import static org.ops4j.pax.exam.CoreOptions.options;
-import static org.ops4j.pax.exam.CoreOptions.provision;
-import org.ops4j.pax.exam.Inject;
-import static org.ops4j.pax.exam.MavenUtils.asInProject;
+import javax.inject.Inject;
 import org.ops4j.pax.exam.Option;
-import static org.ops4j.pax.exam.container.def.PaxRunnerOptions.compendiumProfile;
-import org.ops4j.pax.exam.junit.Configuration;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceReference;
@@ -43,19 +40,21 @@ import org.papoose.test.bundles.share.ShareListener;
 public abstract class BaseLogServiceImplTest
 {
     @Inject
-    protected BundleContext bundleContext = null;
+    protected BundleContext bundleContext;
     protected ServiceReference shareReference;
     protected Share share;
 
-    @Configuration
-    public static Option[] baseConfigure()
+    /**
+     * Bundles every implementation test needs: the OSGi compendium API, the
+     * shared state bundle and the test bundle, which is installed but not started.
+     */
+    protected static Option baseOptions()
     {
-        return options(
-                compendiumProfile(),
-                provision(
-                        mavenBundle().groupId("org.papoose.cmpn.tck.bundles").artifactId("bundle").version(asInProject()).start(false),
-                        mavenBundle().groupId("org.papoose.test.bundles").artifactId("test-share").version(asInProject())
-                )
+        return composite(
+                junitBundles(),
+                mavenBundle().groupId("org.osgi").artifactId("org.osgi.compendium").versionAsInProject(),
+                mavenBundle().groupId("org.papoose.test.bundles").artifactId("test-share").versionAsInProject(),
+                mavenBundle().groupId("org.papoose.cmpn.tck.bundles").artifactId("bundle").versionAsInProject().noStart()
         );
     }
 
