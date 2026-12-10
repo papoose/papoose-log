@@ -3,6 +3,7 @@ Papoose OSGi Log Service
 <em>An OSGi Log Service implementation.</em>
 
 [![Build](https://github.com/papoose/papoose-log/actions/workflows/build.yml/badge.svg)](https://github.com/papoose/papoose-log/actions/workflows/build.yml)
+[![Coverage Status](https://coveralls.io/repos/github/papoose/papoose-log/badge.svg?branch=master)](https://coveralls.io/github/papoose/papoose-log?branch=master)
 
 The Log Service provides a general purpose message logger for the OSGi Service
 Platform. It consists of two services, one for logging information and
