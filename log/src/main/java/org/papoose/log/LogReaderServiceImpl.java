@@ -27,12 +27,14 @@ public class LogReaderServiceImpl implements ServiceFactory {
         this.logService = logService;
     }
 
+    @Override
     public Object getService(Bundle bundle, ServiceRegistration registration) {
         Object service = new LogReaderServiceProxy(logService);
 
         return service;
     }
 
+    @Override
     public void ungetService(Bundle bundle, ServiceRegistration registration, Object service) {
         ((LogReaderServiceProxy) service).unregister();
     }

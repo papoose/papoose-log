@@ -23,12 +23,14 @@ public class EventAdminTracker extends ServiceTracker implements EventAdmin {
         super(context, EventAdmin.class.getName(), null);
     }
 
+    @Override
     public void postEvent(Event event) {
         for (EventAdmin service : getEventAdminServices()) {
             service.postEvent(event);
         }
     }
 
+    @Override
     public void sendEvent(Event event) {
         for (EventAdmin service : getEventAdminServices()) {
             service.sendEvent(event);
