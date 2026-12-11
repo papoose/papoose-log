@@ -42,7 +42,9 @@ class LogReaderServiceProxy implements LogReaderService {
     }
 
     void unregister() {
-        for (LogListener listener : listeners) logService.removeLogListener(listener);
+        for (LogListener listener : listeners) {
+            logService.removeLogListener(listener);
+        }
         listeners.clear();
     }
 }

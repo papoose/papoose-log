@@ -40,7 +40,9 @@ public class EventAdminTracker extends ServiceTracker implements EventAdmin {
     private EventAdmin[] getEventAdminServices() {
         EventAdmin[] services = (EventAdmin[]) getServices();
 
-        if (services == null) services = EMPTY;
+        if (services == null) {
+            services = EMPTY;
+        }
 
         return services;
     }

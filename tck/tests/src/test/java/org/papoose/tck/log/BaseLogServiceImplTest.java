@@ -117,7 +117,9 @@ public abstract class BaseLogServiceImplTest {
         }
 
         latch.set(new CountDownLatch(NUM_LISTENERS * NUM_MESSAGES));
-        for (int i = 0; i < NUM_MESSAGES; i++) logService.log(LogService.LOG_INFO, "Test" + i);
+        for (int i = 0; i < NUM_MESSAGES; i++) {
+            logService.log(LogService.LOG_INFO, "Test" + i);
+        }
 
         Enumeration<?> enumeration = logReaderService.getLog();
         for (int i = 0; i < 100; i++) {
@@ -135,7 +137,9 @@ public abstract class BaseLogServiceImplTest {
         logReaderService.removeLogListener(listener);
 
         latch.set(new CountDownLatch((NUM_LISTENERS - 1) * NUM_MESSAGES));
-        for (int i = 0; i < NUM_MESSAGES; i++) logService.log(LogService.LOG_INFO, "Test" + i);
+        for (int i = 0; i < NUM_MESSAGES; i++) {
+            logService.log(LogService.LOG_INFO, "Test" + i);
+        }
 
         latch.get().await();
 

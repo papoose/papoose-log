@@ -21,7 +21,9 @@ public class LogReaderServiceImpl implements ServiceFactory {
      * @throws IllegalArgumentException if {@code logService} is {@code null}
      */
     public LogReaderServiceImpl(LogServiceImpl logService) {
-        if (logService == null) throw new IllegalArgumentException("LogService cannot be null");
+        if (logService == null) {
+            throw new IllegalArgumentException("LogService cannot be null");
+        }
         this.logService = logService;
     }
 

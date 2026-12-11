@@ -17,10 +17,18 @@ public class Util {
      */
     public static int parseInt(Object property, int defaultValue) {
         try {
-            if (property instanceof String) return Integer.parseInt((String) property);
-            if (property instanceof Integer) return (Integer) property;
-            if (property instanceof Long) return ((Long) property).intValue();
-            if (property != null) return Integer.parseInt(property.toString());
+            if (property instanceof String) {
+                return Integer.parseInt((String) property);
+            }
+            if (property instanceof Integer) {
+                return (Integer) property;
+            }
+            if (property instanceof Long) {
+                return ((Long) property).intValue();
+            }
+            if (property != null) {
+                return Integer.parseInt(property.toString());
+            }
         } catch (NumberFormatException ignore) {
         }
 
@@ -38,9 +46,15 @@ public class Util {
      */
     public static TimeUnit parseTimeUnit(Object property, TimeUnit defaultValue) {
         try {
-            if (property instanceof String) return TimeUnit.valueOf((String) property);
-            if (property instanceof TimeUnit) return (TimeUnit) property;
-            if (property != null) return TimeUnit.valueOf(property.toString());
+            if (property instanceof String) {
+                return TimeUnit.valueOf((String) property);
+            }
+            if (property instanceof TimeUnit) {
+                return (TimeUnit) property;
+            }
+            if (property != null) {
+                return TimeUnit.valueOf(property.toString());
+            }
         } catch (IllegalArgumentException ignore) {
         }
 

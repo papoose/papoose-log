@@ -70,7 +70,9 @@ public class PapooseBootLevelService {
      * @throws IllegalArgumentException if {@code papoose} is {@code null}
      */
     public void start(Papoose papoose) {
-        if (papoose == null) throw new IllegalArgumentException("Papoose instance is null");
+        if (papoose == null) {
+            throw new IllegalArgumentException("Papoose instance is null");
+        }
 
         if (logService != null) {
             LOGGER.log(Level.WARNING, "Log service already started");

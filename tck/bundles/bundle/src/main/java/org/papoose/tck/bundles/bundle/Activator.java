@@ -28,7 +28,9 @@ public class Activator implements BundleActivator {
         logReader.addLogListener(
                 new LogListener() {
                     public void logged(LogEntry entry) {
-                        if ("TEST".equals(entry.getMessage())) share.put("LOG", entry);
+                        if ("TEST".equals(entry.getMessage())) {
+                            share.put("LOG", entry);
+                        }
                     }
                 });
     }

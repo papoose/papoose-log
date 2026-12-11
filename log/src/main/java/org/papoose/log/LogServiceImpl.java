@@ -55,8 +55,12 @@ public class LogServiceImpl
      * @param executorService the executor service used to deliver log entries to log listeners
      */
     public LogServiceImpl(BundleContext context, ExecutorService executorService) {
-        if (context == null) throw new IllegalArgumentException("Bundle context is null");
-        if (executorService == null) throw new IllegalArgumentException("Executor service is null");
+        if (context == null) {
+            throw new IllegalArgumentException("Bundle context is null");
+        }
+        if (executorService == null) {
+            throw new IllegalArgumentException("Executor service is null");
+        }
 
         this.executorService = executorService;
         this.eventAdmin = new EventAdminTracker(context);
@@ -109,13 +113,17 @@ public class LogServiceImpl
 
     /** {@inheritDoc} */
     void addLogListener(LogListener listener) {
-        if (listener == null) return;
+        if (listener == null) {
+            return;
+        }
         listeners.add(new LogListenerHolder(listener, new SerialExecutor(executorService)));
     }
 
     /** {@inheritDoc} */
     void removeLogListener(LogListener listener) {
-        if (listener == null) return;
+        if (listener == null) {
+            return;
+        }
         listeners.remove(new LogListenerHolder(listener));
     }
 
@@ -251,7 +259,9 @@ public class LogServiceImpl
     private void insert(final LogEntry entry) {
         synchronized (log) {
             log.addFirst(entry);
-            while (log.size() > limit) log.removeLast();
+            while (log.size() > limit) {
+                log.removeLast();
+            }
         }
 
         for (LogListenerHolder holder : listeners) {
@@ -332,8 +342,9 @@ public class LogServiceImpl
         if (bundle != null) {
             map.put("bundle.id", bundle.getBundleId());
             map.put("bundle", bundle);
-            if (bundle.getSymbolicName() != null)
+            if (bundle.getSymbolicName() != null) {
                 map.put("bundle.symbolicName", bundle.getSymbolicName());
+            }
         }
 
         map.put("log.level", entry.getLevel());
@@ -352,8 +363,9 @@ public class LogServiceImpl
         if (reference != null) {
             map.put("service", reference);
             map.put("service.id", reference.getProperty(Constants.SERVICE_ID));
-            if (reference.getProperty(Constants.SERVICE_PID) != null)
+            if (reference.getProperty(Constants.SERVICE_PID) != null) {
                 map.put("service.pid", reference.getProperty(Constants.SERVICE_PID));
+            }
             map.put("service.objectClass", reference.getProperty(Constants.OBJECTCLASS));
         }
 
