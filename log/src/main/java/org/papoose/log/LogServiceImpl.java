@@ -40,6 +40,7 @@ import java.util.concurrent.ExecutorService;
 public class LogServiceImpl
         implements LogService, BundleListener, ServiceListener, FrameworkListener {
     private final List<LogListenerHolder> listeners = new CopyOnWriteArrayList<>();
+    private final Object logLock = new Object();
     private final LinkedList<LogEntry> log = new LinkedList<>();
     private final ExecutorService executorService;
     private final EventAdminTracker eventAdmin;
@@ -129,7 +130,7 @@ public class LogServiceImpl
 
     /** {@inheritDoc} */
     Enumeration<LogEntry> getLog() {
-        synchronized (log) {
+        synchronized (logLock) {
             Enumeration<LogEntry> enumeration =
                     new Enumeration<LogEntry>() {
                         private final Iterator<LogEntry> iterator = log.iterator();
@@ -263,7 +264,7 @@ public class LogServiceImpl
      * @param entry the log entry to be inserted into the log
      */
     private void insert(final LogEntry entry) {
-        synchronized (log) {
+        synchronized (logLock) {
             log.addFirst(entry);
             while (log.size() > limit) {
                 log.removeLast();
