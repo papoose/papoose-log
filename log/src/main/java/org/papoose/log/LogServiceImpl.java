@@ -178,6 +178,8 @@ public class LogServiceImpl
             case BundleEvent.UNRESOLVED:
                 message = "BundleEvent UNRESOLVED";
                 break;
+            default:
+                break;
         }
 
         insert(new LogEntryImpl(event.getBundle(), null, LogService.LOG_INFO, message, null));
@@ -198,6 +200,8 @@ public class LogServiceImpl
 
             case ServiceEvent.UNREGISTERING:
                 message = "ServiceEvent UNREGISTERING";
+                break;
+            default:
                 break;
         }
 
@@ -239,6 +243,8 @@ public class LogServiceImpl
 
             case FrameworkEvent.INFO:
                 message = "FrameworkEvent INFO";
+                break;
+            default:
                 break;
         }
 
