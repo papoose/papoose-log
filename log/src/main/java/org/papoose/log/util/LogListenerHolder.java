@@ -5,24 +5,20 @@ package org.papoose.log.util;
 
 import org.osgi.service.log.LogListener;
 
-
 /**
- * A log listener and the executor that calls it. Two holders are equal if their
- * listeners are equal.
+ * A log listener and the executor that calls it. Two holders are equal if their listeners are
+ * equal.
  */
-public final class LogListenerHolder
-{
+public final class LogListenerHolder {
     private final LogListener listener;
     private final SerialExecutor executor;
 
     /**
-     * Creates a holder that has no executor. Use this holder only to find an equal
-     * holder.
+     * Creates a holder that has no executor. Use this holder only to find an equal holder.
      *
      * @param listener the log listener
      */
-    public LogListenerHolder(LogListener listener)
-    {
+    public LogListenerHolder(LogListener listener) {
         this(listener, null);
     }
 
@@ -32,8 +28,7 @@ public final class LogListenerHolder
      * @param listener the log listener
      * @param executor the executor that calls the listener
      */
-    public LogListenerHolder(LogListener listener, SerialExecutor executor)
-    {
+    public LogListenerHolder(LogListener listener, SerialExecutor executor) {
         assert listener != null;
         assert executor != null;
 
@@ -46,8 +41,7 @@ public final class LogListenerHolder
      *
      * @return the executor, or {@code null} if this holder has no executor
      */
-    public SerialExecutor getExecutor()
-    {
+    public SerialExecutor getExecutor() {
         return executor;
     }
 
@@ -56,14 +50,12 @@ public final class LogListenerHolder
      *
      * @return the log listener
      */
-    public LogListener getListener()
-    {
+    public LogListener getListener() {
         return listener;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
 
@@ -73,8 +65,7 @@ public final class LogListenerHolder
     }
 
     @Override
-    public int hashCode()
-    {
+    public int hashCode() {
         return listener.hashCode();
     }
 }

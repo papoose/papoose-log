@@ -7,12 +7,8 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.ServiceReference;
 import org.osgi.service.log.LogEntry;
 
-
-/**
- * A log entry. The time of the entry is the time of its creation.
- */
-class LogEntryImpl implements LogEntry
-{
+/** A log entry. The time of the entry is the time of its creation. */
+class LogEntryImpl implements LogEntry {
     private final Bundle bundle;
     private final ServiceReference serviceReference;
     private final int level;
@@ -20,8 +16,12 @@ class LogEntryImpl implements LogEntry
     private final Throwable exception;
     private final long time = System.currentTimeMillis();
 
-    LogEntryImpl(Bundle bundle, ServiceReference serviceReference, int level, String message, Throwable exception)
-    {
+    LogEntryImpl(
+            Bundle bundle,
+            ServiceReference serviceReference,
+            int level,
+            String message,
+            Throwable exception) {
         assert level > 0;
 
         this.bundle = bundle;
@@ -31,33 +31,27 @@ class LogEntryImpl implements LogEntry
         this.exception = exception;
     }
 
-    public long getTime()
-    {
+    public long getTime() {
         return time;
     }
 
-    public Bundle getBundle()
-    {
+    public Bundle getBundle() {
         return bundle;
     }
 
-    public ServiceReference getServiceReference()
-    {
+    public ServiceReference getServiceReference() {
         return serviceReference;
     }
 
-    public int getLevel()
-    {
+    public int getLevel() {
         return level;
     }
 
-    public String getMessage()
-    {
+    public String getMessage() {
         return message;
     }
 
-    public Throwable getException()
-    {
+    public Throwable getException() {
         return exception;
     }
 }
