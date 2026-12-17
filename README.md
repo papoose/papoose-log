@@ -4,7 +4,7 @@ Papoose OSGi Log Service
 
 [![Build](https://github.com/papoose/papoose-log/actions/workflows/build.yml/badge.svg)](https://github.com/papoose/papoose-log/actions/workflows/build.yml)
 [![TCK](https://img.shields.io/endpoint?url=https://papoose.github.io/papoose-tck/papoose-log/tck.json)](https://github.com/papoose/papoose-tck/blob/gh-pages/papoose-log/STATUS.md)
-[![TCK + tests coverage](https://img.shields.io/endpoint?url=https://papoose.github.io/papoose-tck/papoose-log/coverage.json)](https://github.com/papoose/papoose-tck/blob/gh-pages/papoose-log/STATUS.md)
+[![Coverage Status](https://coveralls.io/repos/github/papoose/papoose-log/badge.svg?branch=master)](https://coveralls.io/github/papoose/papoose-log?branch=master)
 
 The Log Service provides a general purpose message logger for the OSGi Service
 Platform. It consists of two services, one for logging information and
