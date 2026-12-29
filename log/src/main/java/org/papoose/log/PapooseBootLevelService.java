@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -58,6 +59,10 @@ public class PapooseBootLevelService {
     public static final String LOG_SERVICE_TIME_UNIT = CLASS_NAME + ".timeUnit";
 
     private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
+
+    /** The value is {@code true} while a start or a stop runs. */
+    private final AtomicBoolean changing = new AtomicBoolean();
+
     private volatile LogServiceImpl logService;
     private volatile ServiceRegistration logServiceRegistration;
     private volatile ServiceRegistration logReaderServiceRegistration;
@@ -71,6 +76,8 @@ public class PapooseBootLevelService {
      * Creates the log service and the log reader service, and registers them in the system bundle
      * context. If the services are already started, this method logs a warning and does nothing.
      *
+     * <p>If a different start or stop runs, this method logs a warning and does nothing.
+     *
      * @param papoose the framework that supplies the properties and the system bundle context
      * @throws IllegalArgumentException if {@code papoose} is {@code null}
      */
@@ -79,6 +86,19 @@ public class PapooseBootLevelService {
             throw new IllegalArgumentException("Papoose instance is null");
         }
 
+        if (!changing.compareAndSet(false, true)) {
+            LOGGER.log(Level.WARNING, "Log service is starting or stopping");
+            return;
+        }
+
+        try {
+            doStart(papoose);
+        } finally {
+            changing.set(false);
+        }
+    }
+
+    private void doStart(Papoose papoose) {
         if (logService != null) {
             LOGGER.log(Level.WARNING, "Log service already started");
             return;
@@ -137,25 +157,83 @@ public class PapooseBootLevelService {
      *
      * <p>The log service still delivers the log entries that it accepted before the stop. The
      * threads that this class created end when they are idle. This method does not wait for them.
+     *
+     * <p>If a different start or stop runs, this method logs a warning and does nothing.
+     *
+     * <p>If a step of the stop throws an exception, this method still does the other steps. It then
+     * throws the first exception. The later exceptions are suppressed exceptions of the first one.
+     * The caller can then start the services again.
+     *
+     * @throws IllegalStateException if other code unregistered one of the services before the stop
      */
     public void stop() {
-        if (logService == null) {
+        if (!changing.compareAndSet(false, true)) {
+            LOGGER.log(Level.WARNING, "Log service is starting or stopping");
+            return;
+        }
+
+        try {
+            doStop();
+        } finally {
+            changing.set(false);
+        }
+    }
+
+    private void doStop() {
+        LogServiceImpl service = logService;
+        if (service == null) {
             LOGGER.log(Level.WARNING, "Log service already stopped");
             return;
         }
 
-        logServiceRegistration.unregister();
-        logServiceRegistration = null;
-        logReaderServiceRegistration.unregister();
-        logReaderServiceRegistration = null;
+        ServiceRegistration serviceRegistration = logServiceRegistration;
+        ServiceRegistration readerServiceRegistration = logReaderServiceRegistration;
+        ThreadPoolExecutor executor = ownExecutor;
 
-        logService.stop();
+        Throwable failure = runStep(() -> serviceRegistration.unregister(), null);
+        failure = runStep(() -> readerServiceRegistration.unregister(), failure);
+        failure = runStep(() -> service.stop(), failure);
+
+        logServiceRegistration = null;
+        logReaderServiceRegistration = null;
+        ownExecutor = null;
         logService = null;
 
-        if (ownExecutor != null) {
-            endIdleThreads(ownExecutor);
-            ownExecutor = null;
+        if (executor != null) {
+            endIdleThreads(executor);
         }
+
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure != null) {
+            throw (RuntimeException) failure;
+        }
+    }
+
+    /**
+     * Runs a step and catches its exception.
+     *
+     * @param step the step
+     * @param failure the first exception of the earlier steps, or {@code null}
+     * @return the first exception of all steps until now, or {@code null}. A later exception is a
+     *     suppressed exception of the first one.
+     */
+    private static Throwable runStep(Runnable step, Throwable failure) {
+        try {
+            step.run();
+        } catch (RuntimeException | Error e) {
+            if (failure == null) {
+                return e;
+            }
+
+            // A Throwable cannot suppress itself.
+            if (e != failure) {
+                failure.addSuppressed(e);
+            }
+        }
+
+        return failure;
     }
 
     /**

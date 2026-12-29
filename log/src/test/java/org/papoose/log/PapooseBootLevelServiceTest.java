@@ -5,13 +5,19 @@ package org.papoose.log;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceReference;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.log.LogService;
@@ -19,6 +25,7 @@ import org.papoose.core.Papoose;
 import org.papoose.core.spi.BundleStore;
 import org.papoose.core.spi.Store;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -32,9 +39,12 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Tests the thread pool of {@link PapooseBootLevelService}. */
+/** Tests the thread pool and the stop of {@link PapooseBootLevelService}. */
 public class PapooseBootLevelServiceTest {
     private static final long WAIT_MILLIS = 10000;
+    private static final String[] REGISTRATION_FIELDS = {
+        "logServiceRegistration", "logReaderServiceRegistration"
+    };
 
     private final ThreadPoolExecutor frameworkExecutor =
             new ThreadPoolExecutor(2, 2, 1, TimeUnit.HOURS, new LinkedBlockingQueue<>());
@@ -109,6 +119,179 @@ public class PapooseBootLevelServiceTest {
         assertFalse(frameworkExecutor.allowsCoreThreadTimeOut());
         assertEquals(1, frameworkExecutor.getKeepAliveTime(TimeUnit.HOURS));
         assertEquals(2, frameworkExecutor.getPoolSize());
+    }
+
+    @Test
+    public void testStopCompletesIfLogServiceIsUnregistered() throws Exception {
+        assertFailedStopCompletes(0, "logServiceRegistration");
+    }
+
+    @Test
+    public void testStopCompletesIfLogReaderServiceIsUnregistered() throws Exception {
+        assertFailedStopCompletes(0, "logReaderServiceRegistration");
+    }
+
+    @Test
+    public void testStopKeepsLaterExceptions() throws Exception {
+        assertFailedStopCompletes(1, REGISTRATION_FIELDS);
+    }
+
+    @Test
+    public void testStopCompletesIfStepsThrowSameError() throws Exception {
+        CountDownLatch delivered = new CountDownLatch(1);
+        LogService logService = start(entry -> delivered.countDown());
+        logService.log(LogService.LOG_INFO, "a");
+        await(delivered);
+        Set<Thread> threads = newThreads();
+        assertEquals(1, threads.size());
+        Error error = new Error();
+        ServiceRegistration registration =
+                proxy(
+                        ServiceRegistration.class,
+                        (proxy, method, arguments) -> {
+                            throw error;
+                        });
+        for (String name : REGISTRATION_FIELDS) {
+            unregister(name);
+            registrationField(name).set(service, registration);
+        }
+
+        Error thrown = assertThrows(Error.class, service::stop);
+
+        assertSame(error, thrown);
+        assertAllEnd(threads);
+    }
+
+    @Test
+    public void testFailedStopKeepsFrameworkThreadPool() throws Exception {
+        properties.setProperty(PapooseBootLevelService.LOG_SERVICE_USE_PAPOOSE_THREAD_POOL, "true");
+        start(entry -> {});
+        unregister("logServiceRegistration");
+
+        assertThrows(IllegalStateException.class, service::stop);
+
+        assertFalse(frameworkExecutor.isShutdown());
+        assertFalse(frameworkExecutor.allowsCoreThreadTimeOut());
+        assertEquals(1, frameworkExecutor.getKeepAliveTime(TimeUnit.HOURS));
+    }
+
+    @Test
+    public void testStartDuringStopDoesNothing() throws Exception {
+        start(entry -> {});
+        BundleContext context = papoose.getSystemBundleContext();
+        CountDownLatch unregistering = new CountDownLatch(2);
+        context.addServiceListener(
+                event -> {
+                    if (event.getType() == ServiceEvent.UNREGISTERING) {
+                        service.start(papoose);
+                        unregistering.countDown();
+                    }
+                });
+
+        service.stop();
+
+        assertEquals(0, unregistering.getCount());
+        assertUnregistered();
+    }
+
+    @Test
+    public void testRestartDuringStopDoesNothing() throws Exception {
+        start(entry -> {});
+        CountDownLatch unregistering = new CountDownLatch(1);
+        papoose.getSystemBundleContext()
+                .addServiceListener(
+                        event -> {
+                            if (event.getType() == ServiceEvent.UNREGISTERING) {
+                                service.stop();
+                                service.start(papoose);
+                                unregistering.countDown();
+                            }
+                        });
+
+        service.stop();
+
+        assertEquals(0, unregistering.getCount());
+        assertUnregistered();
+    }
+
+    @Test
+    public void testStopDuringStartDoesNothing() throws Exception {
+        start(entry -> {});
+        service.stop();
+        CountDownLatch registered = new CountDownLatch(1);
+        BundleContext context = papoose.getSystemBundleContext();
+        context.addServiceListener(
+                event -> {
+                    if (event.getType() == ServiceEvent.REGISTERED) {
+                        service.stop();
+                        registered.countDown();
+                    }
+                });
+
+        service.start(papoose);
+
+        assertEquals(0, registered.getCount());
+        assertNotNull(context.getServiceReference(LogService.class.getName()));
+
+        service.stop();
+
+        assertUnregistered();
+    }
+
+    /**
+     * Unregisters services before the stop. Checks that the stop throws an exception, removes both
+     * services and ends the threads. Then checks that the service starts again.
+     */
+    private void assertFailedStopCompletes(int suppressed, String... registrationFields)
+            throws Exception {
+        CountDownLatch delivered = new CountDownLatch(1);
+        LogService logService = start(entry -> delivered.countDown());
+        logService.log(LogService.LOG_INFO, "a");
+        await(delivered);
+        Set<Thread> threads = newThreads();
+        assertEquals(1, threads.size());
+        for (String registrationField : registrationFields) {
+            unregister(registrationField);
+        }
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, service::stop);
+
+        assertEquals(suppressed, exception.getSuppressed().length);
+        for (Throwable later : exception.getSuppressed()) {
+            assertEquals(IllegalStateException.class, later.getClass());
+        }
+        assertUnregistered();
+        assertAllEnd(threads);
+
+        service.start(papoose);
+
+        BundleContext context = papoose.getSystemBundleContext();
+        assertNotNull(context.getServiceReference(LogService.class.getName()));
+        assertNotNull(context.getServiceReference(LogReaderService.class.getName()));
+
+        service.stop();
+
+        assertUnregistered();
+    }
+
+    private void assertUnregistered() {
+        BundleContext context = papoose.getSystemBundleContext();
+        assertNull(context.getServiceReference(LogService.class.getName()));
+        assertNull(context.getServiceReference(LogReaderService.class.getName()));
+    }
+
+    /** Unregisters the service of a registration field, and does not change the field. */
+    private void unregister(String registrationField) throws Exception {
+        Field field = registrationField(registrationField);
+        ServiceRegistration registration = (ServiceRegistration) field.get(service);
+        registration.unregister();
+    }
+
+    private static Field registrationField(String name) throws Exception {
+        Field field = PapooseBootLevelService.class.getDeclaredField(name);
+        field.setAccessible(true);
+
+        return field;
     }
 
     /** Starts the framework and the service, and adds a log listener. */
