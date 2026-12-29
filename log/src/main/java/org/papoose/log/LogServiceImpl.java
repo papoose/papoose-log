@@ -21,6 +21,9 @@ import org.papoose.log.util.EventAdminTracker;
 import org.papoose.log.util.LogListenerHolder;
 import org.papoose.log.util.SerialExecutor;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -29,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * A log service that keeps the most recent log entries in memory and sends each new entry to the
@@ -39,6 +44,8 @@ import java.util.concurrent.ExecutorService;
  */
 public class LogServiceImpl
         implements LogService, BundleListener, ServiceListener, FrameworkListener {
+    private static final String CLASS_NAME = LogServiceImpl.class.getName();
+    private static final Logger LOGGER = Logger.getLogger(CLASS_NAME);
     private final List<LogListenerHolder> listeners = new CopyOnWriteArrayList<>();
     private final Object logLock = new Object();
     private final LinkedList<LogEntry> log = new LinkedList<>();
@@ -281,6 +288,11 @@ public class LogServiceImpl
      * Log events must be delivered by the Log Service implementation to the Event Admin service (if
      * present) asynchronously.
      *
+     * <p>The topic of a log event is <code>org/osgi/service/log/LogEntry/</code> and one of these
+     * names: <code>LOG_ERROR</code>, <code>LOG_WARNING</code>, <code>LOG_INFO</code>, <code>
+     * LOG_DEBUG</code> or <code>LOG_OTHER</code>. The name is <code>LOG_OTHER</code> if the log
+     * level is not one of the levels of {@link LogService}.
+     *
      * <p>The properties of a log event are:
      *
      * <ol>
@@ -288,7 +300,7 @@ public class LogServiceImpl
      *   <li>bundle.symbolicName – (String) The source bundle's symbolic name. Only set if not null.
      *   <li>bundle – (Bundle) The source bundle.
      *   <li>log.level – (Integer) The log level.
-     *   <li>message – (String) The log message.
+     *   <li>message – (String) The log message. Only set if not null.
      *   <li>timestamp – (Long) The log entry's timestamp.
      *   <li>log.entry – (LogEntry) The LogEntry object.
      * </ol>
@@ -307,39 +319,42 @@ public class LogServiceImpl
      *
      * <ol>
      *   <li>service – (ServiceReference) The result of the getServiceReference method.
-     *   <li>service.id – (Long) The id of the service.
-     *   <li>service.pid – (String) The service's persistent identity. Only set if the service.pid
-     *       service property is not null.
-     *   <li>service.objectClass – (String[]) The object class of the service object.
+     *   <li>service.id – (Long) The id of the service. Only set if not null.
+     *   <li>service.pid – (String or List) The service's persistent identity. If the service.pid
+     *       service property is a String[] or a Collection, the value is a new List with the same
+     *       elements. Not set if the service property is null or has a different type. Not set if
+     *       the copy of a Collection fails.
+     *   <li>service.objectClass – (String[]) The object class of the service object. Only set if
+     *       not null.
      * </ol>
      *
      * @param entry the log entry to be mapped to an event and delivered via the Event Admin service
      */
     private void broadcast(final LogEntry entry) {
-        if (eventAdmin.size() > 0) {
+        if (eventAdmin.size() == 0) {
             return;
         }
 
         String code;
         switch (entry.getLevel()) {
             case LogService.LOG_ERROR:
-                code = "ERROR";
+                code = "LOG_ERROR";
                 break;
 
             case LogService.LOG_WARNING:
-                code = "WARNING";
+                code = "LOG_WARNING";
                 break;
 
             case LogService.LOG_INFO:
-                code = "INFO";
+                code = "LOG_INFO";
                 break;
 
             case LogService.LOG_DEBUG:
-                code = "DEBUG";
+                code = "LOG_DEBUG";
                 break;
 
             default:
-                code = "OTHER";
+                code = "LOG_OTHER";
                 break;
         }
 
@@ -349,33 +364,63 @@ public class LogServiceImpl
         if (bundle != null) {
             map.put("bundle.id", bundle.getBundleId());
             map.put("bundle", bundle);
-            if (bundle.getSymbolicName() != null) {
-                map.put("bundle.symbolicName", bundle.getSymbolicName());
-            }
+            putIfNotNull(map, "bundle.symbolicName", bundle.getSymbolicName());
         }
 
         map.put("log.level", entry.getLevel());
-        map.put("message", entry.getMessage());
+        putIfNotNull(map, "message", entry.getMessage());
         map.put("timestamp", entry.getTime());
         map.put("log.entry", entry);
 
         Throwable exception = entry.getException();
         if (exception != null) {
             map.put("exception.class", exception.getClass().getName());
-            map.put("exception.message", exception.getMessage());
+            putIfNotNull(map, "exception.message", exception.getMessage());
             map.put("exception", exception);
         }
 
         ServiceReference reference = entry.getServiceReference();
         if (reference != null) {
             map.put("service", reference);
-            map.put("service.id", reference.getProperty(Constants.SERVICE_ID));
-            if (reference.getProperty(Constants.SERVICE_PID) != null) {
-                map.put("service.pid", reference.getProperty(Constants.SERVICE_PID));
-            }
-            map.put("service.objectClass", reference.getProperty(Constants.OBJECTCLASS));
+            putIfNotNull(map, "service.id", reference.getProperty(Constants.SERVICE_ID));
+            putIfNotNull(map, "service.pid", copyPid(reference));
+            putIfNotNull(map, "service.objectClass", reference.getProperty(Constants.OBJECTCLASS));
         }
 
         eventAdmin.postEvent(new Event("org/osgi/service/log/LogEntry/" + code, map));
+    }
+
+    /**
+     * Returns the persistent identity of a service. Copies an array or a collection into a new
+     * list.
+     *
+     * @param reference the reference of the service
+     * @return a {@code String} or a list, or {@code null} if the service has no usable persistent
+     *     identity
+     */
+    private static Object copyPid(ServiceReference reference) {
+        Object pid = reference.getProperty(Constants.SERVICE_PID);
+        if (pid instanceof String) {
+            return pid;
+        }
+        if (pid instanceof String[]) {
+            return new ArrayList<>(Arrays.asList((String[]) pid));
+        }
+        if (pid instanceof Collection) {
+            try {
+                return new ArrayList<>((Collection<?>) pid);
+            } catch (RuntimeException e) {
+                // The service owner can change the collection during the copy.
+                LOGGER.log(Level.WARNING, "Unable to copy the service.pid of " + reference, e);
+            }
+        }
+
+        return null;
+    }
+
+    private static void putIfNotNull(Map<String, Object> map, String name, Object value) {
+        if (value != null) {
+            map.put(name, value);
+        }
     }
 }
