@@ -63,6 +63,11 @@ public class PapooseBootLevelService {
     private volatile ServiceRegistration logReaderServiceRegistration;
 
     /**
+     * The pool that calls the log listeners, or {@code null} if it is the pool of the framework.
+     */
+    private volatile ThreadPoolExecutor ownExecutor;
+
+    /**
      * Creates the log service and the log reader service, and registers them in the system bundle
      * context. If the services are already started, this method logs a warning and does nothing.
      *
@@ -101,13 +106,14 @@ public class PapooseBootLevelService {
                 LOGGER.finest("unit: " + unit);
             }
 
-            executor =
+            ownExecutor =
                     new ThreadPoolExecutor(
                             corePoolSize,
                             maximumPoolSize,
                             keepAliveTime,
                             unit,
                             new LinkedBlockingQueue<>());
+            executor = ownExecutor;
         }
 
         BundleContext bundleContext = papoose.getSystemBundleContext();
@@ -128,6 +134,9 @@ public class PapooseBootLevelService {
     /**
      * Unregisters and stops the log service and the log reader service. If the services are already
      * stopped, this method logs a warning and does nothing.
+     *
+     * <p>The log service still delivers the log entries that it accepted before the stop. The
+     * threads that this class created end when they are idle. This method does not wait for them.
      */
     public void stop() {
         if (logService == null) {
@@ -142,5 +151,19 @@ public class PapooseBootLevelService {
 
         logService.stop();
         logService = null;
+
+        if (ownExecutor != null) {
+            endIdleThreads(ownExecutor);
+            ownExecutor = null;
+        }
+    }
+
+    /**
+     * Lets each thread of a pool end after it is idle for one second. The pool still accepts tasks.
+     * A log listener can have log entries in its queue.
+     */
+    private static void endIdleThreads(ThreadPoolExecutor executor) {
+        executor.setKeepAliveTime(1, TimeUnit.SECONDS);
+        executor.allowCoreThreadTimeOut(true);
     }
 }
