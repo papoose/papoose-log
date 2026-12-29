@@ -19,14 +19,17 @@ public final class LogListenerHolder {
      * @param listener the log listener
      */
     public LogListenerHolder(LogListener listener) {
-        this(listener, null);
+        assert listener != null;
+
+        this.listener = listener;
+        this.executor = null;
     }
 
     /**
-     * Creates a holder.
+     * Creates a holder that has an executor.
      *
      * @param listener the log listener
-     * @param executor the executor that calls the listener
+     * @param executor the executor that calls the listener. It must not be {@code null}.
      */
     public LogListenerHolder(LogListener listener, SerialExecutor executor) {
         assert listener != null;
