@@ -24,9 +24,9 @@ import org.papoose.log.util.SerialExecutor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -149,24 +149,19 @@ public class LogServiceImpl
         listeners.remove(new LogListenerHolder(listener));
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Returns the entries that are in the log at the time of the call. The newest entry is first. A
+     * later change to the log does not change the enumeration.
+     *
+     * @return the log entries
+     */
     Enumeration<LogEntry> getLog() {
+        List<LogEntry> entries;
         synchronized (logLock) {
-            Enumeration<LogEntry> enumeration =
-                    new Enumeration<LogEntry>() {
-                        private final Iterator<LogEntry> iterator = log.iterator();
-
-                        public boolean hasMoreElements() {
-                            return iterator.hasNext();
-                        }
-
-                        public LogEntry nextElement() {
-                            return iterator.next();
-                        }
-                    };
-
-            return enumeration;
+            entries = new ArrayList<>(log);
         }
+
+        return Collections.enumeration(entries);
     }
 
     /** {@inheritDoc} */

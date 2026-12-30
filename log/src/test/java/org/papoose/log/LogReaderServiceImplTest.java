@@ -4,9 +4,12 @@
 package org.papoose.log;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
+import org.osgi.service.log.LogEntry;
 import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.log.LogService;
@@ -16,10 +19,12 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ExecutorService;
 
-/** Tests the removal of log listeners through {@link LogReaderServiceImpl}. */
+/** Tests the log reader services that {@link LogReaderServiceImpl} gives to bundles. */
 public class LogReaderServiceImplTest {
     private final LogServiceImpl logService = createLogService();
     private final LogReaderServiceImpl factory = new LogReaderServiceImpl(logService);
@@ -55,6 +60,35 @@ public class LogReaderServiceImplTest {
 
         assertEquals(Arrays.asList("a", "a"), removed);
         assertEquals(Arrays.asList("a", "b"), kept);
+    }
+
+    @Test
+    public void testGetLogReturnsEntriesAtTimeOfCall() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+        logService.start();
+        logService.log(LogService.LOG_INFO, "a");
+        logService.log(LogService.LOG_INFO, "b");
+
+        Enumeration<?> enumeration = reader.getLog();
+        logService.setLimit(1);
+        logService.log(LogService.LOG_INFO, "c");
+        logService.stop();
+
+        assertEquals("b", ((LogEntry) enumeration.nextElement()).getMessage());
+        assertEquals("a", ((LogEntry) enumeration.nextElement()).getMessage());
+        assertFalse(enumeration.hasMoreElements());
+        assertThrows(NoSuchElementException.class, enumeration::nextElement);
+    }
+
+    @Test
+    public void testGetLogOfEmptyLogStaysEmpty() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+
+        Enumeration<?> enumeration = reader.getLog();
+        logService.log(LogService.LOG_INFO, "a");
+
+        assertFalse(enumeration.hasMoreElements());
+        assertThrows(NoSuchElementException.class, enumeration::nextElement);
     }
 
     /** Creates a log service that calls its listeners in the thread that logs. */
