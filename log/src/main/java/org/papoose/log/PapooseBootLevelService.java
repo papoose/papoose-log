@@ -143,7 +143,8 @@ public class PapooseBootLevelService {
         logService.start();
 
         logServiceRegistration =
-                bundleContext.registerService(LogService.class.getName(), logService, null);
+                bundleContext.registerService(
+                        LogService.class.getName(), new LogServiceFactory(logService), null);
         logReaderServiceRegistration =
                 bundleContext.registerService(
                         LogReaderService.class.getName(),

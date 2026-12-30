@@ -93,6 +93,25 @@ public class LogServiceImplTest {
     }
 
     @Test
+    public void testEventHasPropertiesOfCallingBundle() {
+        register(events::add);
+        logService.start();
+        Bundle caller = bundle(7, "c");
+
+        serviceOf(caller).log(-12, "a");
+
+        Event event = onlyEvent();
+        assertEquals(TOPIC_PREFIX + "LOG_OTHER", event.getTopic());
+        assertEquals(
+                entryPropertiesAnd("bundle.id", "bundle.symbolicName", "bundle"),
+                propertyNames(event));
+        assertEquals(7L, event.getProperty("bundle.id"));
+        assertEquals("c", event.getProperty("bundle.symbolicName"));
+        assertSame(caller, event.getProperty("bundle"));
+        assertEquals(-12, event.getProperty("log.level"));
+    }
+
+    @Test
     public void testEventHasPropertiesOfException() {
         register(events::add);
         logService.start();
@@ -113,15 +132,16 @@ public class LogServiceImplTest {
     public void testEventHasPropertiesOfService() {
         register(events::add);
         logService.start();
-        Bundle bundle = bundle("c");
+        Bundle caller = bundle(7, "c");
+        Bundle owner = bundle(9, "f");
         String[] objectClass = {"d"};
         Map<String, Object> properties = new HashMap<>();
         properties.put(Constants.SERVICE_ID, 8L);
         properties.put(Constants.SERVICE_PID, "e");
         properties.put(Constants.OBJECTCLASS, objectClass);
-        ServiceReference reference = reference(bundle, properties);
+        ServiceReference reference = reference(owner, properties);
 
-        logService.log(reference, LogService.LOG_INFO, "a");
+        serviceOf(caller).log(reference, LogService.LOG_INFO, "a");
 
         Event event = onlyEvent();
         assertEquals(
@@ -136,7 +156,7 @@ public class LogServiceImplTest {
                 propertyNames(event));
         assertEquals(7L, event.getProperty("bundle.id"));
         assertEquals("c", event.getProperty("bundle.symbolicName"));
-        assertSame(bundle, event.getProperty("bundle"));
+        assertSame(caller, event.getProperty("bundle"));
         assertSame(reference, event.getProperty("service"));
         assertEquals(8L, event.getProperty("service.id"));
         assertEquals("e", event.getProperty("service.pid"));
@@ -191,9 +211,11 @@ public class LogServiceImplTest {
     public void testEventHasNoPropertyWithNullValue() {
         register(events::add);
         logService.start();
-        ServiceReference reference = reference(bundle(null), Collections.emptyMap());
+        Bundle caller = bundle(7, null);
+        Bundle owner = bundle(9, "f");
+        ServiceReference reference = reference(owner, Collections.emptyMap());
 
-        logService.log(reference, LogService.LOG_INFO, null, new IllegalStateException());
+        serviceOf(caller).log(reference, LogService.LOG_INFO, null, new IllegalStateException());
 
         Event event = onlyEvent();
         for (String name : event.getPropertyNames()) {
@@ -389,14 +411,20 @@ public class LogServiceImplTest {
         return new LogServiceImpl(context, executorService);
     }
 
-    /** Creates a bundle that has the bundle id 7. */
-    private static Bundle bundle(String symbolicName) {
+    /** Returns the log service of a bundle. */
+    private LogService serviceOf(Bundle bundle) {
+        LogServiceFactory factory = new LogServiceFactory(logService);
+
+        return (LogService) factory.getService(bundle, null);
+    }
+
+    private static Bundle bundle(long id, String symbolicName) {
         return proxy(
                 Bundle.class,
                 (proxy, method, arguments) -> {
                     switch (method.getName()) {
                         case "getBundleId":
-                            return 7L;
+                            return id;
 
                         case "getSymbolicName":
                             return symbolicName;

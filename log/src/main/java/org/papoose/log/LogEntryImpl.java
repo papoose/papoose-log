@@ -22,8 +22,6 @@ class LogEntryImpl implements LogEntry {
             int level,
             String message,
             Throwable exception) {
-        assert level > 0;
-
         this.bundle = bundle;
         this.serviceReference = serviceReference;
         this.level = level;

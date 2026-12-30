@@ -14,10 +14,12 @@ import static org.junit.Assert.assertTrue;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceEvent;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
+import org.osgi.service.log.LogEntry;
 import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.log.LogService;
@@ -34,12 +36,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Tests the thread pool and the stop of {@link PapooseBootLevelService}. */
+/** Tests the log service, the thread pool and the stop of {@link PapooseBootLevelService}. */
 public class PapooseBootLevelServiceTest {
     private static final long WAIT_MILLIS = 10000;
     private static final String[] REGISTRATION_FIELDS = {
@@ -63,6 +66,34 @@ public class PapooseBootLevelServiceTest {
         papoose.stop();
         frameworkExecutor.shutdown();
         assertTrue(frameworkExecutor.awaitTermination(WAIT_MILLIS, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    public void testEntryHasCallingBundle() throws Exception {
+        BlockingQueue<LogEntry> entries = new LinkedBlockingQueue<>();
+        LogService logService = start(entries::add);
+        BundleContext context = papoose.getSystemBundleContext();
+        Bundle caller = context.getBundle();
+        assertNotNull(caller);
+
+        logService.log(LogService.LOG_INFO, "a");
+
+        LogEntry entry = entries.poll(WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        assertNotNull(entry);
+        assertSame(caller, entry.getBundle());
+    }
+
+    @Test
+    public void testServiceOfStoppedLogServiceStillLogs() throws Exception {
+        LogService logService = start(entry -> {});
+        Field field = PapooseBootLevelService.class.getDeclaredField("logService");
+        field.setAccessible(true);
+        LogServiceImpl shared = (LogServiceImpl) field.get(service);
+
+        service.stop();
+        logService.log(LogService.LOG_INFO, "a");
+
+        assertEquals("a", shared.getLog().nextElement().getMessage());
     }
 
     @Test

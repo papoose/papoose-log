@@ -39,6 +39,9 @@ import java.util.logging.Logger;
  * A log service that keeps the most recent log entries in memory and sends each new entry to the
  * log listeners.
  *
+ * <p>A direct call to a {@code log} method of this class does not identify the calling bundle. The
+ * log entry of such a call has no bundle.
+ *
  * <p>This class is also a bundle, service and framework listener. It logs each event that it
  * receives.
  */
@@ -100,10 +103,7 @@ public class LogServiceImpl
 
     /** {@inheritDoc} */
     public void log(int level, String message, Throwable exception) {
-        LogEntryImpl entry = new LogEntryImpl(null, null, level, message, exception);
-
-        insert(entry);
-        broadcast(entry);
+        log(null, null, level, message, exception);
     }
 
     /** {@inheritDoc} */
@@ -113,7 +113,21 @@ public class LogServiceImpl
 
     /** {@inheritDoc} */
     public void log(ServiceReference sr, int level, String message, Throwable exception) {
-        LogEntryImpl entry = new LogEntryImpl(sr.getBundle(), sr, level, message, exception);
+        log(null, sr, level, message, exception);
+    }
+
+    /**
+     * Adds an entry to the log. Sends the entry to the log listeners and to the Event Admin
+     * services.
+     *
+     * @param bundle the bundle that creates the entry, or {@code null} if it is unknown
+     * @param sr the service reference of the entry, or {@code null}
+     * @param level the log level. Each value is permitted.
+     * @param message the log message, or {@code null}
+     * @param exception the exception of the entry, or {@code null}
+     */
+    void log(Bundle bundle, ServiceReference sr, int level, String message, Throwable exception) {
+        LogEntryImpl entry = new LogEntryImpl(bundle, sr, level, message, exception);
 
         insert(entry);
         broadcast(entry);
