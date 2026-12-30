@@ -395,10 +395,14 @@ public class LogServiceImpl
 
         ServiceReference reference = entry.getServiceReference();
         if (reference != null) {
+            Object serviceId = reference.getProperty(Constants.SERVICE_ID);
+            Object pid = copyPid(reference);
+            Object objectClass = reference.getProperty(Constants.OBJECTCLASS);
+
             map.put("service", reference);
-            putIfNotNull(map, "service.id", reference.getProperty(Constants.SERVICE_ID));
-            putIfNotNull(map, "service.pid", copyPid(reference));
-            putIfNotNull(map, "service.objectClass", reference.getProperty(Constants.OBJECTCLASS));
+            putIfNotNull(map, "service.id", serviceId);
+            putIfNotNull(map, "service.pid", pid);
+            putIfNotNull(map, "service.objectClass", objectClass);
         }
 
         eventAdmin.postEvent(new Event("org/osgi/service/log/LogEntry/" + code, map));
