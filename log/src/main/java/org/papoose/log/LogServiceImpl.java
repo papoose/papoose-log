@@ -367,7 +367,12 @@ public class LogServiceImpl
     }
 
     /**
-     * Insert a log entry into the log. Make sure that the log does not exceed the limit.
+     * Insert a log entry into the log. Make sure that the log does not exceed the limit. Send the
+     * entry to each log listener.
+     *
+     * <p>If the delivery to a log listener throws an unchecked exception, the other log listeners
+     * still get the entry. This method then throws the first exception. The later exceptions are
+     * suppressed exceptions of the first one.
      *
      * @param entry the log entry to be inserted into the log
      */
@@ -379,10 +384,14 @@ public class LogServiceImpl
             }
         }
 
+        Throwable failure = null;
         for (LogListenerHolder holder : listeners) {
-            final LogListener listener = holder.getListener();
-            holder.getExecutor().execute(() -> listener.logged(entry));
+            LogListener listener = holder.getListener();
+            SerialExecutor executor = holder.getExecutor();
+            failure = StopSteps.run(() -> executor.execute(() -> listener.logged(entry)), failure);
         }
+
+        StopSteps.throwFailure(failure);
     }
 
     /**

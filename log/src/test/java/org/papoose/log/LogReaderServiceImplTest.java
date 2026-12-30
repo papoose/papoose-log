@@ -5,10 +5,13 @@ package org.papoose.log;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
+import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.service.log.LogEntry;
 import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
@@ -23,6 +26,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Tests the log reader services that {@link LogReaderServiceImpl} gives to bundles. */
 public class LogReaderServiceImplTest {
@@ -30,6 +34,7 @@ public class LogReaderServiceImplTest {
     private final LogReaderServiceImpl factory = new LogReaderServiceImpl(logService);
     private final List<String> removed = new ArrayList<>();
     private final List<String> kept = new ArrayList<>();
+    private Throwable rejection;
 
     @Test
     public void testRemovedListenerGetsNoEntries() {
@@ -119,13 +124,58 @@ public class LogReaderServiceImplTest {
         assertEquals(Collections.singletonList("a"), kept);
     }
 
-    /** Creates a log service that calls its listeners in the thread that logs. */
-    private static LogServiceImpl createLogService() {
+    @Test
+    public void testRejectionDoesNotStopDeliveryToLaterListeners() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+        reader.addLogListener(entry -> removed.add(entry.getMessage()));
+        reader.addLogListener(entry -> kept.add(entry.getMessage()));
+        List<Throwable> failures =
+                Arrays.asList(new RejectedExecutionException(), new OutOfMemoryError());
+
+        for (Throwable failure : failures) {
+            rejection = failure;
+
+            Throwable thrown =
+                    assertThrows(Throwable.class, () -> logService.log(LogService.LOG_INFO, "a"));
+
+            assertSame(failure, thrown);
+        }
+        logService.log(LogService.LOG_INFO, "b");
+
+        assertEquals(Collections.singletonList("b"), removed);
+        assertEquals(Arrays.asList("a", "a", "b"), kept);
+    }
+
+    @Test
+    public void testRejectionOfEventDoesNotStopDeliveryToLaterListeners() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+        reader.addLogListener(entry -> removed.add(entry.getMessage()));
+        reader.addLogListener(entry -> kept.add(entry.getMessage()));
+        Bundle bundle = proxy(Bundle.class, (proxy, method, arguments) -> null);
+        rejection = new RejectedExecutionException();
+
+        logService.bundleChanged(new BundleEvent(BundleEvent.STARTED, bundle));
+
+        assertEquals(Collections.emptyList(), removed);
+        assertEquals(Collections.singletonList("BundleEvent STARTED"), kept);
+    }
+
+    /**
+     * Creates a log service that calls its listeners in the thread that logs. If {@link #rejection}
+     * is set, the executor throws it one time.
+     */
+    private LogServiceImpl createLogService() {
         BundleContext context = proxy(BundleContext.class, (proxy, method, arguments) -> null);
         ExecutorService executorService =
                 proxy(
                         ExecutorService.class,
                         (proxy, method, arguments) -> {
+                            Throwable failure = rejection;
+                            rejection = null;
+                            if (failure != null) {
+                                throw failure;
+                            }
+
                             ((Runnable) arguments[0]).run();
 
                             return null;
