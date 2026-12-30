@@ -86,10 +86,21 @@ public class LogServiceImpl
     /**
      * Use this method to set the maximum number of log entries kept in the log service.
      *
-     * @param limit the maximum number of log entries kept in the log service
+     * <p>This method does not remove entries. If the log has more entries than the new limit, the
+     * next log entry removes the oldest ones.
+     *
+     * @param limit the maximum number of log entries kept in the log service. If the limit is 0,
+     *     the log service keeps no entries.
+     * @throws IllegalArgumentException if the limit is negative. The old limit then stays.
      */
     public void setLimit(int limit) {
-        this.limit = limit;
+        if (limit < 0) {
+            throw new IllegalArgumentException("Limit is negative");
+        }
+
+        synchronized (logLock) {
+            this.limit = limit;
+        }
     }
 
     /**

@@ -91,6 +91,34 @@ public class LogReaderServiceImplTest {
         assertThrows(NoSuchElementException.class, enumeration::nextElement);
     }
 
+    @Test
+    public void testNegativeLimitIsRejected() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+        reader.addLogListener(entry -> kept.add(entry.getMessage()));
+        logService.setLimit(1);
+
+        assertThrows(IllegalArgumentException.class, () -> logService.setLimit(-1));
+        logService.log(LogService.LOG_INFO, "a");
+        logService.log(LogService.LOG_INFO, "b");
+
+        Enumeration<?> enumeration = reader.getLog();
+        assertEquals("b", ((LogEntry) enumeration.nextElement()).getMessage());
+        assertFalse(enumeration.hasMoreElements());
+        assertEquals(Arrays.asList("a", "b"), kept);
+    }
+
+    @Test
+    public void testLimitOfZeroKeepsNoEntries() {
+        LogReaderService reader = (LogReaderService) factory.getService(null, null);
+        reader.addLogListener(entry -> kept.add(entry.getMessage()));
+
+        logService.setLimit(0);
+        logService.log(LogService.LOG_INFO, "a");
+
+        assertFalse(reader.getLog().hasMoreElements());
+        assertEquals(Collections.singletonList("a"), kept);
+    }
+
     /** Creates a log service that calls its listeners in the thread that logs. */
     private static LogServiceImpl createLogService() {
         BundleContext context = proxy(BundleContext.class, (proxy, method, arguments) -> null);
