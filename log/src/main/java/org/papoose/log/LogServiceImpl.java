@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -42,8 +44,9 @@ import java.util.logging.Logger;
  * <p>A direct call to a {@code log} method of this class does not identify the calling bundle. The
  * log entry of such a call has no bundle.
  *
- * <p>This class is also a bundle, service and framework listener. It logs each event that it
- * receives.
+ * <p>This class is also a bundle, service and framework listener. From {@link #start()} to {@link
+ * #stop()}, it logs each framework event, bundle event and service event of the framework. The log
+ * listeners get the entries of these events. The Event Admin services do not get them.
  */
 public class LogServiceImpl
         implements LogService, BundleListener, ServiceListener, FrameworkListener {
@@ -54,6 +57,8 @@ public class LogServiceImpl
     private final LinkedList<LogEntry> log = new LinkedList<>();
     private final ExecutorService executorService;
     private final EventAdminTracker eventAdmin;
+    private final FrameworkEventSource eventSource;
+    private final AtomicBoolean started = new AtomicBoolean();
     private int limit = 1000;
 
     /**
@@ -62,7 +67,7 @@ public class LogServiceImpl
      *
      * <p>The default log limit is 1000.
      *
-     * @param context the bundle context to use to search for event admins
+     * @param context the bundle context to use to search for event admins and to listen for events
      * @param executorService the executor service used to deliver log entries to log listeners
      */
     public LogServiceImpl(BundleContext context, ExecutorService executorService) {
@@ -75,6 +80,7 @@ public class LogServiceImpl
 
         this.executorService = executorService;
         this.eventAdmin = new EventAdminTracker(context);
+        this.eventSource = new FrameworkEventSource(context, this);
     }
 
     /**
@@ -86,14 +92,67 @@ public class LogServiceImpl
         this.limit = limit;
     }
 
-    /** Start this logging service. */
+    /**
+     * Starts this log service. Opens the tracker of the Event Admin services and adds the
+     * framework, bundle and service listeners. If the service is already started, this method does
+     * nothing.
+     *
+     * <p>If a step throws an exception, this method removes the listeners, closes the tracker and
+     * then throws that exception. The caller can then start the service again.
+     *
+     * <p>A start and a stop must not run at the same time.
+     */
     public void start() {
-        eventAdmin.open();
+        if (!started.compareAndSet(false, true)) {
+            return;
+        }
+
+        try {
+            eventAdmin.open();
+            eventSource.open();
+        } catch (RuntimeException | Error e) {
+            release(e);
+
+            throw e;
+        }
     }
 
-    /** Stop this logging service. */
+    /**
+     * Stops this log service. Removes the framework, bundle and service listeners and closes the
+     * tracker of the Event Admin services. If the service is already stopped, this method does
+     * nothing.
+     *
+     * <p>The service does not log an event that the framework delivers after the stop, even if the
+     * event occurred before the stop.
+     *
+     * <p>If a step of the stop throws an exception, this method still does the other steps. It then
+     * throws the first exception. The later exceptions are suppressed exceptions of the first one.
+     *
+     * <p>A start and a stop must not run at the same time.
+     */
     public void stop() {
-        eventAdmin.close();
+        if (!started.get()) {
+            return;
+        }
+
+        Throwable failure = release(null);
+
+        StopSteps.throwFailure(failure);
+    }
+
+    /**
+     * Removes the listeners and closes the tracker of the Event Admin services.
+     *
+     * @param failure the first exception of the earlier steps, or {@code null}
+     * @return the first exception of all steps until now, or {@code null}
+     */
+    private Throwable release(Throwable failure) {
+        Throwable first = eventSource.close(failure);
+        first = StopSteps.run(() -> eventAdmin.close(), first);
+
+        started.set(false);
+
+        return first;
     }
 
     /** {@inheritDoc} */
@@ -131,6 +190,23 @@ public class LogServiceImpl
 
         insert(entry);
         broadcast(entry);
+    }
+
+    /**
+     * Adds the entry of a framework, bundle or service event to the log. Sends the entry to the log
+     * listeners. The Event Admin services do not get the entry.
+     *
+     * <p>The framework can call this method while it registers or unregisters a service. If the
+     * executor rejects the delivery to a log listener, this method logs a warning.
+     *
+     * @param entry the log entry of the event
+     */
+    private void logEvent(LogEntry entry) {
+        try {
+            insert(entry);
+        } catch (RejectedExecutionException e) {
+            LOGGER.log(Level.WARNING, "Unable to deliver log entry to log listeners", e);
+        }
     }
 
     /** {@inheritDoc} */
@@ -199,7 +275,7 @@ public class LogServiceImpl
                 break;
         }
 
-        insert(new LogEntryImpl(event.getBundle(), null, LogService.LOG_INFO, message, null));
+        logEvent(new LogEntryImpl(event.getBundle(), null, LogService.LOG_INFO, message, null));
     }
 
     /** {@inheritDoc} */
@@ -224,7 +300,7 @@ public class LogServiceImpl
 
         ServiceReference reference = event.getServiceReference();
 
-        insert(
+        logEvent(
                 new LogEntryImpl(
                         reference.getBundle(),
                         reference,
@@ -233,7 +309,12 @@ public class LogServiceImpl
                         null));
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The log entry has the exception of the event only if the type of the event is {@code
+     * ERROR}.
+     */
     public void frameworkEvent(FrameworkEvent event) {
         int type = event.getType();
         String message = null;
@@ -247,11 +328,11 @@ public class LogServiceImpl
                 break;
 
             case FrameworkEvent.PACKAGES_REFRESHED:
-                message = "FrameworkEvent PACKAGES_REFRESHED";
+                message = "FrameworkEvent PACKAGES REFRESHED";
                 break;
 
             case FrameworkEvent.STARTLEVEL_CHANGED:
-                message = "FrameworkEvent STARTLEVEL_CHANGED";
+                message = "FrameworkEvent STARTLEVEL CHANGED";
                 break;
 
             case FrameworkEvent.WARNING:
@@ -265,13 +346,13 @@ public class LogServiceImpl
                 break;
         }
 
-        insert(
+        logEvent(
                 new LogEntryImpl(
                         event.getBundle(),
                         null,
                         type == FrameworkEvent.ERROR ? LogService.LOG_ERROR : LogService.LOG_INFO,
                         message,
-                        event.getThrowable()));
+                        type == FrameworkEvent.ERROR ? event.getThrowable() : null));
     }
 
     /**

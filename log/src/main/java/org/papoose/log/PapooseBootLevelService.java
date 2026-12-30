@@ -76,7 +76,14 @@ public class PapooseBootLevelService {
      * Creates the log service and the log reader service, and registers them in the system bundle
      * context. If the services are already started, this method logs a warning and does nothing.
      *
+     * <p>The log service then logs each framework, bundle and service event until the stop. This
+     * includes the service events of its own services.
+     *
      * <p>If a different start or stop runs, this method logs a warning and does nothing.
+     *
+     * <p>If the start throws an exception, this method first unregisters and stops the services
+     * that it started. The caller can then start the services again. If the framework registers a
+     * service but throws an exception from the registration, that service stays registered.
      *
      * @param papoose the framework that supplies the properties and the system bundle context
      * @throws IllegalArgumentException if {@code papoose} is {@code null}
@@ -104,6 +111,16 @@ public class PapooseBootLevelService {
             return;
         }
 
+        try {
+            startServices(papoose);
+        } catch (RuntimeException | Error e) {
+            release(e);
+
+            throw e;
+        }
+    }
+
+    private void startServices(Papoose papoose) {
         ExecutorService executor;
 
         if (papoose.getProperty(LOG_SERVICE_USE_PAPOOSE_THREAD_POOL) != null) {
@@ -181,19 +198,38 @@ public class PapooseBootLevelService {
     }
 
     private void doStop() {
-        LogServiceImpl service = logService;
-        if (service == null) {
+        if (logService == null) {
             LOGGER.log(Level.WARNING, "Log service already stopped");
             return;
         }
 
+        Throwable failure = release(null);
+
+        StopSteps.throwFailure(failure);
+    }
+
+    /**
+     * Unregisters and stops the services that exist, and lets the threads of the own pool end.
+     *
+     * @param failure the first exception of the earlier steps, or {@code null}
+     * @return the first exception of all steps until now, or {@code null}
+     */
+    private Throwable release(Throwable failure) {
+        LogServiceImpl service = logService;
         ServiceRegistration serviceRegistration = logServiceRegistration;
         ServiceRegistration readerServiceRegistration = logReaderServiceRegistration;
         ThreadPoolExecutor executor = ownExecutor;
 
-        Throwable failure = runStep(() -> serviceRegistration.unregister(), null);
-        failure = runStep(() -> readerServiceRegistration.unregister(), failure);
-        failure = runStep(() -> service.stop(), failure);
+        Throwable first = failure;
+        if (serviceRegistration != null) {
+            first = StopSteps.run(() -> serviceRegistration.unregister(), first);
+        }
+        if (readerServiceRegistration != null) {
+            first = StopSteps.run(() -> readerServiceRegistration.unregister(), first);
+        }
+        if (service != null) {
+            first = StopSteps.run(() -> service.stop(), first);
+        }
 
         logServiceRegistration = null;
         logReaderServiceRegistration = null;
@@ -204,37 +240,7 @@ public class PapooseBootLevelService {
             endIdleThreads(executor);
         }
 
-        if (failure instanceof Error) {
-            throw (Error) failure;
-        }
-        if (failure != null) {
-            throw (RuntimeException) failure;
-        }
-    }
-
-    /**
-     * Runs a step and catches its exception.
-     *
-     * @param step the step
-     * @param failure the first exception of the earlier steps, or {@code null}
-     * @return the first exception of all steps until now, or {@code null}. A later exception is a
-     *     suppressed exception of the first one.
-     */
-    private static Throwable runStep(Runnable step, Throwable failure) {
-        try {
-            step.run();
-        } catch (RuntimeException | Error e) {
-            if (failure == null) {
-                return e;
-            }
-
-            // A Throwable cannot suppress itself.
-            if (e != failure) {
-                failure.addSuppressed(e);
-            }
-        }
-
-        return failure;
+        return first;
     }
 
     /**

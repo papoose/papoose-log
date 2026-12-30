@@ -16,7 +16,9 @@ import org.junit.Before;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.framework.ServiceEvent;
+import org.osgi.framework.ServiceListener;
 import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.log.LogEntry;
@@ -24,6 +26,7 @@ import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.log.LogService;
 import org.papoose.core.Papoose;
+import org.papoose.core.PapooseConstants;
 import org.papoose.core.spi.BundleStore;
 import org.papoose.core.spi.Store;
 
@@ -31,14 +34,18 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Hashtable;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -49,8 +56,18 @@ public class PapooseBootLevelServiceTest {
         "logServiceRegistration", "logReaderServiceRegistration"
     };
 
+    private volatile boolean rejectTasks;
     private final ThreadPoolExecutor frameworkExecutor =
-            new ThreadPoolExecutor(2, 2, 1, TimeUnit.HOURS, new LinkedBlockingQueue<>());
+            new ThreadPoolExecutor(2, 2, 1, TimeUnit.HOURS, new LinkedBlockingQueue<>()) {
+                @Override
+                public void execute(Runnable command) {
+                    if (rejectTasks) {
+                        throw new RejectedExecutionException();
+                    }
+
+                    super.execute(command);
+                }
+            };
     private final Properties properties = new Properties();
     private final PapooseBootLevelService service = new PapooseBootLevelService();
     private Papoose papoose;
@@ -86,9 +103,7 @@ public class PapooseBootLevelServiceTest {
     @Test
     public void testServiceOfStoppedLogServiceStillLogs() throws Exception {
         LogService logService = start(entry -> {});
-        Field field = PapooseBootLevelService.class.getDeclaredField("logService");
-        field.setAccessible(true);
-        LogServiceImpl shared = (LogServiceImpl) field.get(service);
+        LogServiceImpl shared = sharedLogService();
 
         service.stop();
         logService.log(LogService.LOG_INFO, "a");
@@ -269,6 +284,167 @@ public class PapooseBootLevelServiceTest {
         assertUnregistered();
     }
 
+    @Test
+    public void testFrameworkStartIsLogged() throws Exception {
+        properties.setProperty(PapooseConstants.PAPOOSE_BOOT_LEVEL_SERVICES, "test.log");
+        properties.setProperty("test.log", PapooseBootLevelService.class.getName());
+        createFramework();
+        papoose.init();
+        BlockingQueue<LogEntry> entries = new LinkedBlockingQueue<>();
+        LogReaderService reader = logReaderService();
+        reader.addLogListener(
+                entry -> {
+                    if (entry.getMessage().startsWith("FrameworkEvent")) {
+                        entries.add(entry);
+                    }
+                });
+
+        papoose.start();
+
+        LogEntry entry = nextEntry(entries);
+        assertEquals("FrameworkEvent STARTED", entry.getMessage());
+        assertEquals(LogService.LOG_INFO, entry.getLevel());
+        assertEquals(0, entry.getBundle().getBundleId());
+        assertNull(entry.getServiceReference());
+        assertNull(entry.getException());
+    }
+
+    @Test
+    public void testServiceAndBundleEventsAreLogged() throws Exception {
+        BlockingQueue<LogEntry> entries = new LinkedBlockingQueue<>();
+        LogService logService = start(entries::add);
+        BundleContext context = papoose.getSystemBundleContext();
+        Bundle bundle = context.getBundle();
+
+        ServiceRegistration registration =
+                context.registerService(Object.class.getName(), new Object(), null);
+        ServiceReference reference = registration.getReference();
+        registration.setProperties(new Hashtable<>());
+        registration.unregister();
+        logService.log(LogService.LOG_INFO, "direct");
+
+        String[] messages = {
+            "ServiceEvent REGISTERED", "ServiceEvent MODIFIED", "ServiceEvent UNREGISTERING"
+        };
+        for (String message : messages) {
+            LogEntry entry = nextEntry(entries);
+            assertEquals(message, entry.getMessage());
+            assertSame(bundle, entry.getBundle());
+            assertEquals(reference, entry.getServiceReference());
+        }
+        assertEquals("direct", nextEntry(entries).getMessage());
+
+        papoose.getBundleManager().fireBundleEvent(new BundleEvent(BundleEvent.UPDATED, bundle));
+
+        LogEntry entry = nextEntry(entries);
+        assertEquals("BundleEvent UPDATED", entry.getMessage());
+        assertSame(bundle, entry.getBundle());
+    }
+
+    @Test
+    public void testStartAndStopLogOwnServiceEvents() throws Exception {
+        start(entry -> {});
+        LogServiceImpl shared = sharedLogService();
+
+        List<String> started = Arrays.asList("ServiceEvent REGISTERED", "ServiceEvent REGISTERED");
+        assertEquals(started, messages(shared));
+
+        service.stop();
+
+        List<String> stopped =
+                Arrays.asList(
+                        "ServiceEvent UNREGISTERING",
+                        "ServiceEvent UNREGISTERING",
+                        "ServiceEvent REGISTERED",
+                        "ServiceEvent REGISTERED");
+        assertEquals(stopped, messages(shared));
+
+        BundleContext context = papoose.getSystemBundleContext();
+        context.registerService(Object.class.getName(), new Object(), null);
+
+        assertEquals(stopped, messages(shared));
+
+        service.start(papoose);
+        LogServiceImpl restarted = sharedLogService();
+
+        assertEquals(started, messages(restarted));
+
+        context.registerService(Object.class.getName(), new Object(), null);
+
+        assertEquals(3, messages(restarted).size());
+        assertEquals(stopped, messages(shared));
+    }
+
+    @Test
+    public void testFailedStartReleasesResources() throws Exception {
+        start(entry -> {});
+        service.stop();
+        List<LogServiceImpl> failed = new ArrayList<>();
+        BundleContext context = papoose.getSystemBundleContext();
+        ServiceListener listener =
+                event -> {
+                    String[] classes =
+                            (String[]) event.getServiceReference().getProperty("objectClass");
+                    if (event.getType() == ServiceEvent.REGISTERED
+                            && classes[0].equals(LogReaderService.class.getName())) {
+                        failed.add(sharedLogService());
+
+                        // The framework cannot report the exception of this listener.
+                        rejectTasks = true;
+                        throw new IllegalStateException();
+                    }
+                };
+        context.addServiceListener(listener);
+
+        assertThrows(RejectedExecutionException.class, () -> service.start(papoose));
+
+        rejectTasks = false;
+        context.removeServiceListener(listener);
+        assertNull(context.getServiceReference(LogService.class.getName()));
+        assertNull(sharedLogService());
+        List<String> messages = messages(failed.get(0));
+
+        context.registerService(Object.class.getName(), new Object(), null);
+
+        assertEquals(messages, messages(failed.get(0)));
+
+        service.start(papoose);
+
+        assertNotNull(context.getServiceReference(LogService.class.getName()));
+
+        service.stop();
+
+        assertNull(context.getServiceReference(LogService.class.getName()));
+    }
+
+    private LogServiceImpl sharedLogService() {
+        try {
+            Field field = PapooseBootLevelService.class.getDeclaredField("logService");
+            field.setAccessible(true);
+
+            return (LogServiceImpl) field.get(service);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Returns the messages of the log. The newest message is first. */
+    private static List<String> messages(LogServiceImpl logService) {
+        List<String> messages = new ArrayList<>();
+        for (LogEntry entry : Collections.list(logService.getLog())) {
+            messages.add(entry.getMessage());
+        }
+
+        return messages;
+    }
+
+    private static LogEntry nextEntry(BlockingQueue<LogEntry> entries) throws Exception {
+        LogEntry entry = entries.poll(WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        assertNotNull(entry);
+
+        return entry;
+    }
+
     /**
      * Unregisters services before the stop. Checks that the stop throws an exception, removes both
      * services and ends the threads. Then checks that the service starts again.
@@ -327,22 +503,31 @@ public class PapooseBootLevelServiceTest {
 
     /** Starts the framework and the service, and adds a log listener. */
     private LogService start(LogListener listener) throws Exception {
-        Store store = proxy(Store.class, (proxy, method, arguments) -> empty(method));
-        papoose = new Papoose(store, frameworkExecutor, properties);
+        createFramework();
         papoose.start();
         threadsBefore = Thread.getAllStackTraces().keySet();
 
         service.start(papoose);
 
-        BundleContext context = papoose.getSystemBundleContext();
-        ServiceReference readerReference =
-                context.getServiceReference(LogReaderService.class.getName());
-        LogReaderService logReaderService = (LogReaderService) context.getService(readerReference);
+        LogReaderService logReaderService = logReaderService();
         logReaderService.addLogListener(listener);
 
+        BundleContext context = papoose.getSystemBundleContext();
         ServiceReference reference = context.getServiceReference(LogService.class.getName());
 
         return (LogService) context.getService(reference);
+    }
+
+    private void createFramework() {
+        Store store = proxy(Store.class, (proxy, method, arguments) -> empty(method));
+        papoose = new Papoose(store, frameworkExecutor, properties);
+    }
+
+    private LogReaderService logReaderService() {
+        BundleContext context = papoose.getSystemBundleContext();
+        ServiceReference reference = context.getServiceReference(LogReaderService.class.getName());
+
+        return (LogReaderService) context.getService(reference);
     }
 
     /** Returns the result of a store without bundles for a method of the store interfaces. */

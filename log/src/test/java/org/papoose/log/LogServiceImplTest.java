@@ -389,7 +389,10 @@ public class LogServiceImplTest {
                         (proxy, method, arguments) -> {
                             switch (method.getName()) {
                                 case "addServiceListener":
-                                    serviceListener = (ServiceListener) arguments[0];
+                                    // The listener of the Event Admin tracker has a filter.
+                                    if (arguments.length == 2) {
+                                        serviceListener = (ServiceListener) arguments[0];
+                                    }
                                     return null;
 
                                 case "getServiceReferences":
